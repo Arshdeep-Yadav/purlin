@@ -22,7 +22,9 @@ const DEFAULT_RECIPE_RULES = [
 
 export function SettingsView({ onEgress }: { onEgress: (active: boolean) => void }) {
   const [status, setStatus] = useState<AiStatus[]>([]);
-  const [settings, setSettings] = useState<AiSettings | null>(null);
+  // Safe defaults render on frame 1; real settings replace them when the IPC
+  // read resolves. No loading screen, and a failed read cannot open cloud egress.
+  const [settings, setSettings] = useState<AiSettings>({ localOnly: true, cloudAllowed: false, consentLevel: 'S0' });
   const [apiKey, setApiKey] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [messageError, setMessageError] = useState(false);
@@ -70,8 +72,6 @@ export function SettingsView({ onEgress }: { onEgress: (active: boolean) => void
       setSettings({ localOnly: true, cloudAllowed: false, consentLevel: 'S0' });
     });
   }, []);
-
-  if (!settings) return <div className="muted">Loading settings…</div>;
 
   const refreshRecipes = async () => setRecipes(await window.purlin.recipes());
 
