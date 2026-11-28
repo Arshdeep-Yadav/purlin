@@ -264,36 +264,33 @@ export function SettingsView({ onEgress }: { onEgress: (active: boolean) => void
             const next = { ...hub, enabled: e.target.checked };
             setHub(next);
             void window.purlin.syncConfigure(next).catch((error: unknown) => fail(error));
-          }} /> Enable LAN sync</label>
+          }} /> Sync with hub</label>
+          <p className="field-hint">Ask the hub owner for a six-digit code. Your name or email is shown to teammates so they know who joined — it is not a sign-in.</p>
           <label className="field">Hub URL
             <input value={hub.url} onChange={(e) => setHub({ ...hub, url: e.target.value })} placeholder="http://192.168.1.10:7420" />
           </label>
-          <label className="field">Pairing token
-            <input type="password" value={hub.token} onChange={(e) => setHub({ ...hub, token: e.target.value })} placeholder="purlin_hub_…" />
+          <label className="field">Code from hub
+            <input data-purlin-id="hub-pair-code" value={pairCode} onChange={(e) => setPairCode(e.target.value)} placeholder="123456" inputMode="numeric" />
           </label>
-          <button onClick={() => {
-            void window.purlin.syncConfigure(hub).then(() => succeed('Hub settings saved.'))
-              .catch((error: unknown) => fail(error));
-          }}>Save hub settings</button>
-          <p className="muted">Paste the code the hub issued and a name for this device. Team mode relays through that hub — no sign-in, no device discovery.</p>
-          <label className="field">Pairing code
-            <input data-purlin-id="hub-pair-code" value={pairCode} onChange={(e) => setPairCode(e.target.value)} placeholder="Six-digit code" />
-          </label>
-          <label className="field">Device name
-            <input data-purlin-id="hub-pair-name" value={pairName} onChange={(e) => setPairName(e.target.value)} placeholder="This laptop" />
+          <label className="field">Your name or email
+            <input data-purlin-id="hub-pair-name" value={pairName} onChange={(e) => setPairName(e.target.value)} placeholder="you@example.com" />
           </label>
           <button data-purlin-id="hub-pair" onClick={() => {
-            void Promise.resolve(window.purlin.pair?.(pairCode.trim(), pairName.trim())).then((response) => {
+            void (async () => {
+              await window.purlin.syncConfigure({ ...hub, enabled: true });
+              const response = await window.purlin.pair?.(pairCode.trim(), pairName.trim());
               if (!response || response.ok === false) {
-                fail(response && 'error' in response ? new Error(response.error.message) : new Error('Unable to pair with hub.'));
+                fail(response && 'error' in response ? new Error(response.error.message) : new Error('Unable to connect to the hub.'));
                 return;
               }
-              succeed('Device paired. Token saved on this device.');
+              succeed(`Connected as ${pairName.trim() || 'teammate'}. Device token saved here.`);
               setPairCode('');
-              void Promise.resolve(window.purlin.syncConfig?.()).then((next) => { if (next) setHub(next); }).catch(() => undefined);
-              void Promise.resolve(window.purlin.syncDevices?.()).then(setDevices).catch(() => undefined);
-            }).catch((error: unknown) => fail(error));
-          }}>Pair with hub</button>
+              const next = await window.purlin.syncConfig?.();
+              if (next) setHub(next);
+              const connected = await window.purlin.syncDevices?.();
+              if (connected) setDevices(connected);
+            })().catch((error: unknown) => fail(error));
+          }}>Connect to team</button>
           {devices.length > 0 && (
             <div className="hub-devices" data-purlin-id="hub-devices">
               <div className="muted">Connected devices</div>

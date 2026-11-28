@@ -81,11 +81,16 @@ Shown in the onboarding panel with stable hooks:
 
 ## Team entry
 
-Settings → Team → "Connect your hub": paste the hub URL, then the relay token
-the hub issued out of band. Copy: "Paste your hub URL and the token it issued.
-Team mode relays through that hub — no sign-in, no device discovery, no live
-co-editing." Actions: `Connect hub`, `Join with token`, then `Sync now` or
-`Stay local`. No SSO, email invites, or discovery.
+Settings → Team hub → "Connect to team": enter the hub URL, the six-digit code
+the hub owner gave you, and **your name or email**. The identity is shown to
+teammates in the connected-devices list so they know who joined; it is not an
+account or a sign-in, and no email is sent. The device token is saved
+automatically on a successful connection — there is no separate token field to
+copy. Copy: "Ask the hub owner for a six-digit code. Your name or email is shown
+to teammates so they know who joined — it is not a sign-in."
+
+No SSO, email invites, discovery or live co-editing. The hub remains a dumb
+relay; approvals stay human-only.
 
 ## Tests
 

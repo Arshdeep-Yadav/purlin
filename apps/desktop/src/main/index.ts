@@ -501,7 +501,9 @@ function registerIpc(): void {
     if (!config.url) {
       return err({ code: 'NOT_CONFIGURED', message: 'Set a hub URL in Settings before pairing' });
     }
-    const result = await pairWithHub(fetch, config.url, String(code ?? '').trim(), String(name ?? '').trim() || 'device');
+    // A username or email is a display identity for teammates, not an account.
+    const identity = String(name ?? '').trim().slice(0, 80) || 'teammate';
+    const result = await pairWithHub(fetch, config.url, String(code ?? '').trim(), identity);
     if (!result.ok) return result;
     saveSyncConfig({ ...config, token: result.value.token, enabled: true });
     db?.setSetting('hub.lastError', '');

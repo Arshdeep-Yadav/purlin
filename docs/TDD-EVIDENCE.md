@@ -109,7 +109,7 @@ MCP tool surface. Full suite: 506 passed / 70 files.
 ```
 corepack pnpm build
 corepack pnpm typecheck
-corepack pnpm test          # 508 passed (70 files) after settings-panel fixes
+corepack pnpm test          # 511 passed (71 files) after team connection changes
 corepack pnpm check:release
 node <temp>/check-links.mjs
 ```
