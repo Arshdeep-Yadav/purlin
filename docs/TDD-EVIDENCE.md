@@ -59,6 +59,23 @@ IPC Result). Fixes were split between the renderer files and App.tsx per file
 ownership; see `docs/LEARNINGS.md` for the transferable pattern behind the
 stale-ref bug.
 
+## Agent self-confirmation gate (2026-11-28, `f418002`)
+
+RED: `packages/mcp/src/mcp.test.ts` called `create_issue` with
+`arguments: { title: 'From agent', confirm: true }` through an agent actor and
+expected `isError === true` with `HUMAN_REQUIRED` and zero issues in the DB. It
+failed with `Expected: true, Received: undefined` — the tool wrote directly.
+
+GREEN: one registration wrapper in `packages/mcp/src/tools.ts` rejects
+`confirm: true` for any non-user actor before the tool handler runs. The
+`update_issue` state-change path is exempted because it queues a human approval
+rather than writing. A shared `seed-fixture.ts` moves test setup to the human
+command path. Tool descriptions, the catalog suffix and the skill docs now
+describe the enforced flow. Full suite: 503 passed / 70 files.
+
+Test seams agreed before implementation: MCP tool/HTTP boundary, DB command
+path, and the test-only human-actor seed helper.
+
 ## Coverage and known gaps
 
 - Vitest was run without a coverage provider; the project has no `test:coverage`
