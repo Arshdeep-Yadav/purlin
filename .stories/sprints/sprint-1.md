@@ -11,6 +11,6 @@
 | --- | --- | --- | --- |
 | alpha-hardening-1 | Prove the approval boundary end to end | 5 | review |
 | alpha-hardening-2 | Make the trust boundary visible where the decision happens | 3 | review |
-| alpha-hardening-3 | Make PR gates executable | 3 | todo |
+| alpha-hardening-3 | Make PR gates executable | 3 | review |
 
 ## Total Points: 11
