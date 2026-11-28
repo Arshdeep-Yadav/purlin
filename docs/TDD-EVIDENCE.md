@@ -92,6 +92,20 @@ close the loop. The catalog guard caught the unregistered new tool before merge.
 Test seams: DB dispatch pre-check, MCP decision projection, DB read methods and
 MCP tool surface. Full suite: 506 passed / 70 files.
 
+## Approval-invariant eval (2026-11-28, story alpha-hardening-1)
+
+RED: the end-to-end eval applied a human-approved state change to a fresh
+replica and compared the named workflow state. It failed because replicas have
+workspace-local state ids and `localStateId` fell back to the default state.
+RED: there was no pure seam for a rejected dispatch; rollback and notification
+lived inside a React callback and were only checked by a source regex.
+
+GREEN: the approval op now carries the state name, `localStateId` resolves by
+id then name then default, and both approval and revert remote paths use it.
+`failedDispatch` is a tested pure helper used by both rejection branches in
+`App.tsx`. Seams: MCP tool boundary, `db.dispatch`, replica `applyRemoteOp`,
+and the pure dispatch outcome. Full suite: 514 passed / 72 files.
+
 ## Coverage and known gaps
 
 - Vitest was run without a coverage provider; the project has no `test:coverage`
@@ -109,7 +123,7 @@ MCP tool surface. Full suite: 506 passed / 70 files.
 ```
 corepack pnpm build
 corepack pnpm typecheck
-corepack pnpm test          # 511 passed (71 files) after team connection changes
+corepack pnpm test          # 514 passed (72 files) after approval-invariant eval
 corepack pnpm check:release
 node <temp>/check-links.mjs
 ```

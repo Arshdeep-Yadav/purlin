@@ -162,6 +162,43 @@ describe('MCP 2026-07-28 server', () => {
     expect(Number(data.blockedAgents[0]!.staleForMs)).toBeGreaterThan(90_000);
   });
 
+  it('propagates a human-approved agent proposal to a replica', async () => {
+    const { client, db } = await connected();
+    seedIssue(db, 'Approval propagation');
+    const issue = db.listIssues()[0]!;
+    const target = db.getMeta()!.states.find((state) => state.id !== issue.stateId)!;
+
+    const proposal = await client.callTool({
+      name: 'update_issue', arguments: { id: issue.identifier, stateId: target.id, confirm: true },
+    });
+    expect(JSON.stringify(proposal)).toContain('approval');
+    expect(db.listIssues()[0]!.stateId).toBe(issue.stateId);
+    const approval = db.pendingApprovals()[0]!;
+
+    const selfApprove = await client.callTool({ name: 'approve_change', arguments: { id: approval.id, decision: 'approve' } });
+    expect(selfApprove.isError).toBe(true);
+    expect(JSON.stringify(selfApprove)).toContain('HUMAN_REQUIRED');
+
+    const decided = db.dispatch({
+      type: 'approval.decide', commandId: 'human-e2e', actor: { type: 'user', id: 'local' },
+      input: { id: approval.id, decision: 'approve' },
+    });
+    expect(decided.ok).toBe(true);
+    expect(db.listIssues()[0]!.stateId).toBe(target.id);
+    const approvalOp = db.pendingOps().find((op) => op.kind === 'approval.decide');
+    expect(approvalOp).toBeDefined();
+
+    const replicaDir = fs.mkdtempSync(path.join(os.tmpdir(), 'purlin-replica-'));
+    const replica = PurlinDb.createWorkspace(replicaDir, 'Replica', { type: 'user', id: 'local' });
+    cleanups.push(() => { replica.close(); fs.rmSync(replicaDir, { recursive: true, force: true }); });
+    for (const op of db.pendingOps()) replica.applyRemoteOp({ ...op, hub_seq: 0 });
+    // State ids are workspace-local: convergence means the same named state.
+    const targetName = db.getMeta()!.states.find((state) => state.id === target.id)!.name;
+    const replicaStateId = replica.listIssues()[0]!.stateId;
+    const replicaName = replica.getMeta()!.states.find((state) => state.id === replicaStateId)?.name;
+    expect(replicaName).toBe(targetName);
+  });
+
   it('queues agent status changes for human approval and applies them on approval', async () => {
     const { client, db } = await connected();
     seedIssue(db, 'Needs a state change');

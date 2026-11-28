@@ -984,9 +984,18 @@ export class PurlinDb {
           const issue = this.loadState()?.issues[row.issue_id];
           if (issue) this.reindex(issue.id, 'issue', issue.title, issue.description);
         }
+        // State ids are workspace-local; carry the name so replicas can resolve
+        // the same workflow state instead of falling back to their default.
+        const stateNameOf = (stateId: unknown) => typeof stateId === 'string'
+          ? (this.db.prepare('SELECT name FROM states WHERE id = ?').get(stateId) as { name: string } | undefined)?.name
+          : undefined;
+        const patchForOp = { ...patch, ...(stateNameOf(patch.stateId) ? { stateName: stateNameOf(patch.stateId) } : {}) };
+        const beforeForOp = beforeRow
+          ? { ...beforeRow, ...(stateNameOf(beforeRow.state_id) ? { stateName: stateNameOf(beforeRow.state_id) } : {}) }
+          : null;
         this.recordOp(hlc, 'approval', command.input.id, command.type, {
           id: command.input.id, issueId: row.issue_id, decision: command.input.decision,
-          patch, before: beforeRow ?? null, approverId: command.actor.id,
+          patch: patchForOp, before: beforeForOp, approverId: command.actor.id,
         });
       },
       'approval.revert': (command, _ctx) => {
@@ -1632,11 +1641,17 @@ export class PurlinDb {
     }));
   }
 
-  /** A replica may use different state ids; fall back to this workspace's default state. */
+  /**
+   * State ids are workspace-local. Resolve by id when the state exists here,
+   * then by name (carried in replicated approval payloads), then fall back to
+   * this workspace's default state.
+   */
   private localStateId(value: unknown): unknown {
-    const stateId = typeof value === 'string' ? value : '';
-    if (stateId && this.db.prepare('SELECT 1 FROM states WHERE id = ?').get(stateId)) return stateId;
-    return this.getMeta()?.states[0]?.id ?? '';
+    const key = typeof value === 'string' ? value : '';
+    if (!key) return this.getMeta()?.states[0]?.id ?? '';
+    if (this.db.prepare('SELECT 1 FROM states WHERE id = ?').get(key)) return key;
+    const byName = this.db.prepare('SELECT id FROM states WHERE name = ? ORDER BY position LIMIT 1').get(key) as { id: string } | undefined;
+    return byName?.id ?? this.getMeta()?.states[0]?.id ?? '';
   }
 
   private applyApprovalPatch(issueId: string, patch: Record<string, unknown>, hlc: string, resolveState = false): void {
@@ -1646,7 +1661,7 @@ export class PurlinDb {
       if (patch[key] === undefined) continue;
       fields.push(`${column} = ?`);
       values.push(key === 'labels' ? JSON.stringify(patch[key])
-        : key === 'stateId' && resolveState ? this.localStateId(patch[key]) : patch[key]);
+        : key === 'stateId' && resolveState ? this.localStateId(patch.stateName ?? patch[key]) : patch[key]);
     }
     if (!fields.length) return;
     this.db.prepare(`UPDATE issues SET ${fields.join(', ')}, version = version + 1, updated_at = ?, hlc = ? WHERE id = ?`)
@@ -1656,7 +1671,7 @@ export class PurlinDb {
   private restoreIssueFields(issueId: string, before: Record<string, unknown>, hlc: string, resolveState = false): void {
     const fields = REVERT_FIELDS.map((column) => `${column} = ?`);
     const values = REVERT_FIELDS.map((column) => column === 'state_id' && resolveState
-      ? this.localStateId(before[column]) : before[column] ?? null);
+      ? this.localStateId(before.stateName ?? before[column]) : before[column] ?? null);
     this.db.prepare(`UPDATE issues SET ${fields.join(', ')}, version = version + 1, updated_at = ?, hlc = ? WHERE id = ?`)
       .run(...values, Date.now(), hlc, issueId);
   }

@@ -19,6 +19,7 @@ import type {
   Activity, AgentActivity, AgentMemory, AgentPlanStep, Approval, ApprovalHistoryEntry, ApprovalLatency, Attachment, AuthStatus, Bootstrap, Conflict, Cycle, CycleProgress, GuidanceDoc, Member, Presence, Profile, Relation, SearchHit, SyncStatus,
 } from '../shared';
 import { ACTIVITY_LABELS, handoffToPrompt, heartbeatAgeLabel, visibleActivities, visiblePlan } from './agentActivity.js';
+import { failedDispatch } from './dispatchOutcome.js';
 import { AssistantView } from './AssistantView';
 import { AudienceView, BoardEditor } from './Board';
 import { AiPanel } from './AiPanel';
@@ -334,15 +335,17 @@ export default function App() {
     try {
       response = await window.purlin.dispatch(command);
     } catch (error) {
-      stateRef.current = before;
-      setState(before);
-      notify(String(error));
+      const outcome = failedDispatch(before, error);
+      stateRef.current = outcome.state;
+      setState(outcome.state);
+      notify(outcome.message);
       return false;
     }
     if (!response.ok) {
-      stateRef.current = before;
-      setState(before);
-      notify(response.error.message);
+      const outcome = failedDispatch(before, response.error);
+      stateRef.current = outcome.state;
+      setState(outcome.state);
+      notify(outcome.message);
       return false;
     }
     if (response.value && 'identifier' in response.value) {

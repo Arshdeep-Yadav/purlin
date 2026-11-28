@@ -18,8 +18,11 @@ describe('silent-failure audit fixes', () => {
   it('rolls back optimistic state and reports a thrown dispatch error', () => {
     const run = between(app, 'const run = useCallback', 'const onKey = (event: KeyboardEvent)');
     expect(run).toMatch(/try\s*\{[\s\S]*await window\.purlin\.dispatch\(command\)[\s\S]*\}\s*catch\s*\(/);
-    expect(run.match(/stateRef\.current = before/g)?.length).toBeGreaterThanOrEqual(2);
-    expect(run).toMatch(/catch\s*\(\s*error[\s\S]*notify\(String\(error\)\)/);
+    expect(run.match(/failedDispatch\(before,/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(run.match(/stateRef\.current = outcome\.state/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(run).toMatch(/catch\s*\(\s*error[\s\S]*failedDispatch\(before, error\)/);
+    expect(run).toMatch(/notify\(outcome\.message\)/);
+    expect(fs.readFileSync(path.join(root, 'apps/desktop/src/renderer/dispatchOutcome.ts'), 'utf8')).toContain('export function failedDispatch');
   });
 
   it('uses allSettled in refreshMeta and surfaces at most one concise error', () => {
