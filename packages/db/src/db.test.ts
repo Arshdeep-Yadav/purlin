@@ -167,6 +167,26 @@ describe('scheduling persistence and local accounts', () => {
   });
 });
 
+describe('human-only commands', () => {
+  it('refuses agent and system actors for approvals and rule changes', () => {
+    const db = workspace();
+    const cases: Array<{ type: 'approval.decide' | 'approval.revert' | 'memory.decide' | 'guidance.save' }> = [
+      { type: 'approval.decide' }, { type: 'approval.revert' },
+      { type: 'memory.decide' }, { type: 'guidance.save' },
+    ];
+    for (const actor of [
+      { type: 'agent' as const, id: 'codex', sessionId: 's1' },
+      { type: 'system' as const, id: 'scheduler' },
+    ]) {
+      for (const { type } of cases) {
+        const result = db.dispatch({ type, commandId: `ho-${type}`, actor, input: {} } as never);
+        expect(result.ok, `${type}/${actor.type}`).toBe(false);
+        if (!result.ok) expect(result.error.code).toBe('HUMAN_REQUIRED');
+      }
+    }
+  });
+});
+
 describe('atomic claims', () => {
   it('refuses a second live claim on the same issue', () => {
     const db = workspace();

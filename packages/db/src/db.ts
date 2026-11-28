@@ -50,6 +50,7 @@ import {
   DIGEST_STATUSES,
   CLAIM_LIVE_MS,
   isClaimLive,
+  isHumanOnlyCommand,
 } from '@purlin/core';
 
 export interface BootstrapPayload {
@@ -2063,6 +2064,9 @@ export class PurlinDb {
   dispatch(command: Command): Result<Issue | Decision | Whiteboard | Doc | Comment | Claim | Handoff | Approval | Poll | Review | Meeting | Cycle | Digest | AgentActivity | AgentPlanStep[] | AgentMemory | GuidanceDoc | LoopRecipe | null> {
     const before = this.loadState();
     if (!before) return err({ code: 'NO_WORKSPACE', message: 'No workspace found' });
+    if (command.actor.type !== 'user' && isHumanOnlyCommand(command.type)) {
+      return err({ code: 'HUMAN_REQUIRED', message: 'Only a human can approve a write or change workspace rules' });
+    }
     if (command.type === 'issue.claim') {
       const held = this.db.prepare('SELECT agent_id, session_id, heartbeat_at FROM issue_claims WHERE issue_id = ?')
         .get(command.input.issueId) as { agent_id: string; session_id: string; heartbeat_at: number } | undefined;

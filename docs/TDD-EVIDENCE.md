@@ -76,7 +76,7 @@ stale-ref bug.
 ```
 corepack pnpm build
 corepack pnpm typecheck
-corepack pnpm test          # 501 passed (70 files) after custom providers
+corepack pnpm test          # 503 passed (70 files) after human-only gate fix
 corepack pnpm check:release
 node <temp>/check-links.mjs
 ```

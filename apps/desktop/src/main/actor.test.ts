@@ -126,6 +126,22 @@ describe('cmd:dispatch actor boundary', () => {
     expect(dispatchSpy).not.toHaveBeenCalled();
   });
 
+  it('refuses agent-actor approvals and rule changes without touching the DB', async () => {
+    dispatchSpy = vi.spyOn(PurlinDb.prototype, 'dispatch');
+    const types = ['approval.decide', 'approval.revert', 'review.decide', 'memory.decide',
+      'guidance.save', 'recipe.save', 'recipe.activate', 'agent.activity.resolve'];
+    for (const type of types) {
+      const response = await invokeDispatch({
+        type, commandId: `ipc-human-only-${type}`,
+        actor: { type: 'agent', id: 'codex', sessionId: 's1' }, input: {},
+      });
+      expect(response, type).toMatchObject({
+        ok: false, error: { code: 'HUMAN_REQUIRED', message: expect.stringMatching(/human/i) },
+      });
+    }
+    expect(dispatchSpy).not.toHaveBeenCalled();
+  });
+
   it('forwards an unchanged valid command to db.dispatch', async () => {
     dispatchSpy = vi.spyOn(PurlinDb.prototype, 'dispatch');
     const command = {

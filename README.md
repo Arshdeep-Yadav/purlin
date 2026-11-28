@@ -97,7 +97,7 @@ this machine):
 corepack pnpm install
 corepack pnpm --filter @purlin/core build
 corepack pnpm --filter @purlin/db build
-corepack pnpm test          # 501 tests green
+corepack pnpm test          # 503 tests green
 corepack pnpm typecheck
 corepack pnpm build
 corepack pnpm dev           # Electron dev window
@@ -418,7 +418,7 @@ custom hosts are policy-checked against the stored base URL, keys join the
 redaction set, and no provider failover is silent.
 
 **Verified:** packaged Windows build launches and creates a real WAL workspace;
-501 tests pass; all release gates pass. Signing needs a real certificate (skipped
+503 tests pass; all release gates pass. Signing needs a real certificate (skipped
 here). mDNS/UDP discovery is deliberately **out of scope** — a single user can
 run client and hub on the same machine over loopback. Deck PDF export is in:
 each frame renders via `exportToCanvas` and `pdf-lib` assembles one page per

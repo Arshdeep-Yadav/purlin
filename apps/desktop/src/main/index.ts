@@ -12,7 +12,7 @@ import {
   addCustomProvider, clearCustomProviderKey, readCustomProviders, removeCustomProvider,
   type AiProviderConfigInput,
 } from './custom-providers.js';
-import { err, ok, type Actor, type Command, type DigestStatus, type DomainError, type MemoryStatus, type RecipeSaveInput, type Result } from '@purlin/core';
+import { err, isHumanOnlyCommand, ok, type Actor, type Command, type DigestStatus, type DomainError, type MemoryStatus, type RecipeSaveInput, type Result } from '@purlin/core';
 import { PurlinDb } from '@purlin/db';
 import { SyncEngine } from '@purlin/sync';
 import { AiFailure, classifyRef, runAiRequest, type AiRequest } from '@purlin/ai';
@@ -326,6 +326,9 @@ function registerIpc(): void {
   handle('cmd:dispatch', (_event, command: Command) => {
     const actor = validateCommandActor(command?.actor);
     if (!actor.ok) return actor;
+    if (actor.value.type !== 'user' && isHumanOnlyCommand(String(command?.type))) {
+      return err({ code: 'HUMAN_REQUIRED', message: 'Only a human can approve a write or change workspace rules' });
+    }
     return db?.dispatch(command) ?? { ok: false, error: { code: 'NO_DB', message: 'Database not ready' } };
   });
   handle('search:query', (_event, query: string) => db?.search(query) ?? []);
