@@ -170,7 +170,7 @@ export function SettingsView({ onEgress }: { onEgress: (active: boolean) => void
       <section className="settings-block">
         <h2>Providers</h2>
         <p className="muted">Connect a model in three steps:</p>
-        <ol className="muted">
+        <ol className="provider-guide">
           <li>Local: install Ollama, run <code>ollama pull llama3.2</code>, then add a local provider with base URL <code>http://127.0.0.1:11434/v1</code> and model <code>llama3.2</code>.</li>
           <li>Cloud: save a key on a cloud provider below, then tick “Allow opt-in cloud providers” above. The egress badge shows while a call is active.</li>
           <li>Open Guide → Manage with LLM. Every write arrives as a proposal you approve.</li>
@@ -220,12 +220,12 @@ export function SettingsView({ onEgress }: { onEgress: (active: boolean) => void
           </label>
           <label className="field">Base URL
             <input data-purlin-id="custom-provider-base-url" value={customUrl} onChange={(e) => setCustomUrl(e.target.value)} placeholder="http://127.0.0.1:11434/v1" />
-            <span className="muted">Ollama: <code>http://127.0.0.1:11434/v1</code> · LM Studio: <code>http://localhost:1234/v1</code></span>
+            <span className="field-hint">Ollama: <code>http://127.0.0.1:11434/v1</code> · LM Studio: <code>http://localhost:1234/v1</code></span>
             {customErrors.baseUrl && <span className="field-error" role="alert">{customErrors.baseUrl}</span>}
           </label>
           <label className="field">Model
             <input data-purlin-id="custom-provider-model" value={customModel} onChange={(e) => setCustomModel(e.target.value)} placeholder="model-name" />
-            <span className="muted">The name you pass to <code>/chat/completions</code>, e.g. <code>llama3.2</code>.</span>
+            <span className="field-hint">The name you pass to <code>/chat/completions</code>, e.g. <code>llama3.2</code>.</span>
             {customErrors.model && <span className="field-error" role="alert">{customErrors.model}</span>}
           </label>
           <button data-purlin-id="custom-provider-add" onClick={() => void addProvider()}>Add provider</button>

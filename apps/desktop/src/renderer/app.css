@@ -503,6 +503,14 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-
 .roster-entry .roster-open { margin-left: auto; color: var(--text-tertiary); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .queue-row[tabindex="-1"]:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+/* ---- Provider setup guide: numbered steps, no card carpet ---- */
+.provider-guide { margin: 0 0 12px; padding: 0; list-style: none; counter-reset: setup; }
+.provider-guide li { counter-increment: setup; display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; padding-block: 6px; border-bottom: 1px solid var(--border-subtle); color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
+.provider-guide li:last-child { border-bottom: 0; }
+.provider-guide li::before { content: counter(setup); font-family: var(--font-mono); color: var(--text-secondary); }
+.provider-guide code, .field-hint code { font-family: var(--font-mono); font-size: 11px; background: var(--bg-raised); border: 1px solid var(--border-subtle); border-radius: var(--r-xs); padding: 0 4px; }
+.field-hint { display: block; margin-top: 4px; color: var(--text-secondary); font-size: 11px; line-height: 1.4; }
+
 /* ---- Custom providers: settings-only form, no progress chrome ---- */
 .custom-provider-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; margin: 10px 0 4px; }
 .custom-provider-form .field { margin-top: 0; }

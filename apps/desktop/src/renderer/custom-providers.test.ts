@@ -75,6 +75,12 @@ describe('custom provider settings contract', () => {
     expect(settings).toContain('Connect a model in three steps');
     expect(settings).toContain('ollama pull');
     expect(settings).toContain('Guide');
+    expect(settings).toContain('className="provider-guide"');
+    expect(settings).toContain('className="field-hint"');
+    const styles = read('src/renderer/app.css');
+    expect(styles).toContain('.provider-guide li');
+    expect(styles).toContain('var(--font-mono)');
+    expect(styles).toContain('var(--text-secondary)');
   });
 
   it('stays zero-loading and keeps the existing settings hooks intact', () => {

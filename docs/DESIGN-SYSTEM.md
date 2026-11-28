@@ -52,6 +52,11 @@ Empty stage: monochrome mark, "Nothing here yet" (24/30), one plain sentence,
 and a real `C` button that focuses the capture input — the help affordance and
 the recovery action are the same control.
 
+Settings → Providers: first-run setup is three numbered hairline steps at 12px
+`--text-secondary`, with commands in `--font-mono` chips on `--bg-raised`. No
+card carpet, no accent badge — the accent stays reserved for focus and the
+single committed CTA. Field hints are 11px secondary, not tertiary.
+
 ## Motion
 
 Restrained app-shell only: toast enter/exit, newest chat bubble, Applied pill,
