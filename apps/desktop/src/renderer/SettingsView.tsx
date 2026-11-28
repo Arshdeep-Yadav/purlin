@@ -25,7 +25,7 @@ export function SettingsView({ onEgress }: { onEgress: (active: boolean) => void
   // Safe defaults render on frame 1; real settings replace them when the IPC
   // read resolves. No loading screen, and a failed read cannot open cloud egress.
   const [settings, setSettings] = useState<AiSettings>({ localOnly: true, cloudAllowed: false, consentLevel: 'S0' });
-  const [apiKey, setApiKey] = useState('');
+  const [builtinKeys, setBuiltinKeys] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [messageError, setMessageError] = useState(false);
   const fail = (error: unknown) => {
@@ -169,24 +169,33 @@ export function SettingsView({ onEgress }: { onEgress: (active: boolean) => void
       </section>
       <section className="settings-block">
         <h2>Providers</h2>
-        {status.map((provider) => (
+        <p className="muted">Connect a model in three steps:</p>
+        <ol className="muted">
+          <li>Local: install Ollama, run <code>ollama pull llama3.2</code>, then add a local provider with base URL <code>http://127.0.0.1:11434/v1</code> and model <code>llama3.2</code>.</li>
+          <li>Cloud: save a key on a cloud provider below, then tick “Allow opt-in cloud providers” above. The egress badge shows while a call is active.</li>
+          <li>Open Guide → Manage with LLM. Every write arrives as a proposal you approve.</li>
+        </ol>
+        {status.map((provider) => {
+          const key = builtinKeys[provider.id] ?? '';
+          return (
           <div className="provider" key={provider.id}>
             <div><strong>{provider.label}</strong> <span className="muted">{provider.kind} · {provider.model}</span></div>
-            <div className="muted">{provider.kind === 'cloud' ? (provider.configured ? `Configured · …${provider.last4}` : 'No key configured') : 'Runs on this machine'}</div>
+            <div className="muted">{provider.kind === 'cloud' ? (provider.configured ? `Configured · …${provider.last4}` : 'No key configured') : 'Local · start the provider to use it'}</div>
             {provider.kind === 'cloud' && (
               <div className="provider-key">
-                <input type="password" aria-label={`${provider.label} API key`} value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="Paste API key" />
-                <button disabled={!apiKey} onClick={() => {
-                  void window.purlin.aiConfigure(provider.id, apiKey).then((next) => {
+                <input type="password" aria-label={`${provider.label} API key`} value={key} onChange={(e) => setBuiltinKeys({ ...builtinKeys, [provider.id]: e.target.value })} placeholder="Paste API key" />
+                <button disabled={!key} onClick={() => {
+                  void window.purlin.aiConfigure(provider.id, key).then((next) => {
                     setStatus(next);
-                    setApiKey('');
+                    setBuiltinKeys({ ...builtinKeys, [provider.id]: '' });
                     succeed('Key stored in OS keychain.');
                   }).catch((error: unknown) => fail(error));
                 }}>Save key</button>
               </div>
             )}
           </div>
-        ))}
+          );
+        })}
         {message && (
           <div
             className={messageError ? 'error' : 'muted'}
@@ -211,10 +220,12 @@ export function SettingsView({ onEgress }: { onEgress: (active: boolean) => void
           </label>
           <label className="field">Base URL
             <input data-purlin-id="custom-provider-base-url" value={customUrl} onChange={(e) => setCustomUrl(e.target.value)} placeholder="http://127.0.0.1:11434/v1" />
+            <span className="muted">Ollama: <code>http://127.0.0.1:11434/v1</code> · LM Studio: <code>http://localhost:1234/v1</code></span>
             {customErrors.baseUrl && <span className="field-error" role="alert">{customErrors.baseUrl}</span>}
           </label>
           <label className="field">Model
             <input data-purlin-id="custom-provider-model" value={customModel} onChange={(e) => setCustomModel(e.target.value)} placeholder="model-name" />
+            <span className="muted">The name you pass to <code>/chat/completions</code>, e.g. <code>llama3.2</code>.</span>
             {customErrors.model && <span className="field-error" role="alert">{customErrors.model}</span>}
           </label>
           <button data-purlin-id="custom-provider-add" onClick={() => void addProvider()}>Add provider</button>
@@ -227,7 +238,7 @@ export function SettingsView({ onEgress }: { onEgress: (active: boolean) => void
               <div className="provider" key={provider.id} data-purlin-id={`custom-provider-${provider.id}`}>
                 <div><strong>{provider.label}</strong> <span className="muted">{provider.kind} · {provider.model}</span></div>
                 <div className="muted">{provider.baseUrl}</div>
-                <div className="muted">{provider.kind === 'cloud' ? (state?.configured ? `Configured · …${state.last4}` : 'No key configured') : 'Runs on this machine'}</div>
+                <div className="muted">{provider.kind === 'cloud' ? (state?.configured ? `Configured · …${state.last4}` : 'No key configured') : 'Local · start the provider to use it'}</div>
                 {provider.kind === 'cloud' && (
                   <div className="provider-key">
                     <input type="password" aria-label={`${provider.label} API key`} data-purlin-id={`custom-provider-key-${provider.id}`} value={key} onChange={(e) => setCustomKeys({ ...customKeys, [provider.id]: e.target.value })} placeholder="Paste API key" />

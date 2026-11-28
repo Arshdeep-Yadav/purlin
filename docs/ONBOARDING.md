@@ -23,6 +23,54 @@ is no flag that can drift from the workspace. Buttons are verb-first and copy
 uses "you". `Skip setup` persists only `purlin.onboarding.dismissed` in renderer
 storage — it never touches auth or blocks offline use.
 
+## Connect an LLM
+
+Settings → Providers is the entry point. Copy in the panel is deliberately concrete:
+
+1. **Local (default).** Install Ollama, run `ollama pull llama3.2`, then add a
+   custom provider: kind `local`, base URL `http://127.0.0.1:11434/v1`, model
+   `llama3.2`. LM Studio uses `http://localhost:1234/v1`.
+2. **Cloud (opt-in).** Save a key on a cloud provider, then tick "Allow opt-in
+   cloud providers". The egress badge shows while a call is active. Local-only
+   mode blocks every cloud call.
+3. **Use it.** Open Guide → Manage with LLM. The model picks from a bounded tool
+   catalog and every write arrives as a proposal you approve. Nothing lands
+   without that approval.
+
+A local provider that is not running simply cannot answer; the panel says
+"Local · start the provider to use it" rather than implying it is live.
+
+## Connect a coding agent
+
+The MCP server speaks stdio and stateless HTTP. Point your agent at the workspace
+folder — no token is needed for stdio (the local OS user is the trust boundary):
+
+```json
+{
+  "mcpServers": {
+    "purlin": {
+      "command": "node",
+      "args": [
+        "<repo>/packages/mcp/dist/cli.js",
+        "stdio",
+        "--workspace",
+        "<path to your purlin workspace>"
+      ]
+    }
+  }
+}
+```
+
+For HTTP, mint a scoped token and pass it as a bearer credential:
+
+```sh
+purlin-mcp token --name codex --scopes read,write:issues --workspace <workspace>
+purlin-mcp http --port 7421 --workspace <workspace>
+```
+
+Agents propose; a human decides in the Decision queue. See
+[custom providers](CUSTOM-PROVIDERS.md) and the [skill bundle](../skills/purlin/SKILL.md).
+
 ## Trust signals in the first session
 
 Shown in the onboarding panel with stable hooks:
