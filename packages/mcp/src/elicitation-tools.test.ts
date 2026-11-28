@@ -77,6 +77,23 @@ describe('answer_elicitation', () => {
     expect(db.listAgentActivities()[0]).toMatchObject({ id, status: 'resolved', response: 'Use exponential backoff' });
   });
 
+  it('returns a resolved answer to the asking agent', async () => {
+    const db = await workspace();
+    const id = await pendingElicitation(db);
+    const humanClient = await connect(db, human);
+    await humanClient.callTool({ name: 'answer_elicitation', arguments: { id, response: 'Use exponential backoff' } });
+
+    const client = await connect(db, agent);
+    const answered = await client.callTool({ name: 'get_elicitation', arguments: { id } });
+    expect(answered.isError).not.toBe(true);
+    expect(JSON.stringify(answered)).toContain('Use exponential backoff');
+    const data = (answered as unknown as { structuredContent: { elicitation: { ageMs: number } } }).structuredContent;
+    expect(data.elicitation.ageMs).toBeGreaterThanOrEqual(0);
+
+    const context = await client.callTool({ name: 'get_work_context', arguments: {} });
+    expect(JSON.stringify(context)).toContain('Use exponential backoff');
+  });
+
   it('returns a structured error for an unknown id', async () => {
     const db = await workspace();
     const client = await connect(db, human);

@@ -1748,6 +1748,23 @@ export class PurlinDb {
     return rows.map(mapAgentActivity);
   }
 
+  /** A single elicitation with its answer and age, so an agent can judge staleness. */
+  getElicitation(id: string): (AgentActivity & { ageMs: number }) | null {
+    const columns = 'id,workspace_id,issue_id,agent_id,session_id,kind,body_md,status,created_at,resolved_at,response_md';
+    const row = this.db.prepare(`SELECT ${columns} FROM agent_activities WHERE id = ? AND kind = 'elicitation'`)
+      .get(id) as AgentActivityRow | undefined;
+    return row ? { ...mapAgentActivity(row), ageMs: Date.now() - (row.resolved_at ?? row.created_at) } : null;
+  }
+
+  /** Human answers addressed to this agent, newest first and bounded. */
+  listResolvedElicitations(agentId: string): Array<AgentActivity & { ageMs: number }> {
+    const columns = 'id,workspace_id,issue_id,agent_id,session_id,kind,body_md,status,created_at,resolved_at,response_md';
+    const rows = this.db.prepare(`SELECT ${columns} FROM agent_activities
+      WHERE kind = 'elicitation' AND status = 'resolved' AND agent_id = ?
+      ORDER BY resolved_at DESC, id DESC LIMIT ?`).all(agentId, AGENT_ACTIVITY_LIMIT) as AgentActivityRow[];
+    return rows.map((row) => ({ ...mapAgentActivity(row), ageMs: Date.now() - (row.resolved_at ?? row.created_at) }));
+  }
+
   getPlan(issueId: string, agentId: string): AgentPlanStep[] {
     const rows = this.db.prepare(`SELECT id,workspace_id,issue_id,agent_id,step_index,text,status,updated_at
       FROM agent_plans WHERE issue_id = ? AND agent_id = ? ORDER BY step_index`).all(issueId, agentId) as AgentPlanRow[];

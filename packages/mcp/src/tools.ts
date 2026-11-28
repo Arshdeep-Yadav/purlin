@@ -423,6 +423,7 @@ export function registerTools(server: McpServer, db: PurlinDb, actor: Actor): vo
       get_guidance: db.getGuidance(),
       // Read-only session state: no generic chat or autonomous instructions.
       elicitations: db.listPendingElicitations(),
+      answeredElicitations: db.listResolvedElicitations(actor.id),
       claims: db.listClaims(),
       presence: db.listPresence(),
       plan: agentPlans(),
@@ -546,6 +547,15 @@ export function registerTools(server: McpServer, db: PurlinDb, actor: Actor): vo
     return response.ok
       ? result({ resolved: String(a.id), activity: response.value })
       : result(response.error, true);
+  });
+
+  register('get_elicitation', {
+    description: 'Read a human answer to an elicitation you asked, with its age. Closes the loop without chat.',
+    inputSchema: input({ id: str }, ['id']),
+  }, (args: unknown) => {
+    const a = args as Args;
+    const elicitation = db.getElicitation(String(a.id ?? ''));
+    return elicitation ? result({ elicitation }) : result({ code: 'NOT_FOUND', message: 'Elicitation not found' }, true);
   });
 
   register('revert_approval', {

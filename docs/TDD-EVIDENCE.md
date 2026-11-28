@@ -76,6 +76,22 @@ describe the enforced flow. Full suite: 503 passed / 70 files.
 Test seams agreed before implementation: MCP tool/HTTP boundary, DB command
 path, and the test-only human-actor seed helper.
 
+## Agent feedback loop (2026-11-28, starting at `8a7daa7`)
+
+RED: a `issue.heartbeat` from a different session succeeded, left the original
+claim untouched and published a reassuring `working` presence; a stale blocked
+agent vanished from `list_decisions_pending`. RED: an agent had no tool to read
+a human's answer to its elicitation, and `get_work_context` omitted answers.
+
+GREEN: `dispatch` returns `CLAIM_LOST` with the holder and heartbeat age, the
+reducer skips presence when zero rows changed, and stale blockers stay ranked
+first in the queue with `staleForMs`. DB `getElicitation` / `listResolvedElicitations`
+plus the MCP `get_elicitation` tool and `answeredElicitations` in work context
+close the loop. The catalog guard caught the unregistered new tool before merge.
+
+Test seams: DB dispatch pre-check, MCP decision projection, DB read methods and
+MCP tool surface. Full suite: 506 passed / 70 files.
+
 ## Coverage and known gaps
 
 - Vitest was run without a coverage provider; the project has no `test:coverage`
@@ -93,7 +109,7 @@ path, and the test-only human-actor seed helper.
 ```
 corepack pnpm build
 corepack pnpm typecheck
-corepack pnpm test          # 503 passed (70 files) after human-only gate fix
+corepack pnpm test          # 506 passed (70 files) after agent feedback-loop fixes
 corepack pnpm check:release
 node <temp>/check-links.mjs
 ```

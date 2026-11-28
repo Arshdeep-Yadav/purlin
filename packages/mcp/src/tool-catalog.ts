@@ -56,6 +56,7 @@ export const MCP_TOOLS: readonly ToolSpec[] = [
   issue('resolve_conflict'),
   issue('approve_change', false, true),
   issue('answer_elicitation', false, true),
+  read('get_elicitation'),
   issue('revert_approval', false, true),
   read('list_cycles'),
   issue('create_cycle', true),
