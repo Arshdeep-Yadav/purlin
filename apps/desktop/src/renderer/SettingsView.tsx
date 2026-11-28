@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { AiProviderConfig, AiSettings, AiStatus, HubDevice, LoopRecipe, RecipeSaveInput, SchemaHealth, SyncConfig, SyncStatus } from '../shared';
+import { DevNotice } from './DevNotice.js';
 
 // The custom-provider bridge is added alongside this UI; keep the renderer typed
 // against the agreed contract without touching the shared API surface here.
@@ -169,6 +170,7 @@ export function SettingsView({ onEgress }: { onEgress: (active: boolean) => void
       </section>
       <section className="settings-block">
         <h2>Providers</h2>
+        <DevNotice area="ai" />
         <p className="muted">Connect a model in three steps:</p>
         <ol className="provider-guide">
           <li>Local: install Ollama, run <code>ollama pull llama3.2</code>, then add a local provider with base URL <code>http://127.0.0.1:11434/v1</code> and model <code>llama3.2</code>.</li>
@@ -260,6 +262,7 @@ export function SettingsView({ onEgress }: { onEgress: (active: boolean) => void
       {hub && (
         <section className="settings-block">
           <h2>Team hub</h2>
+          <DevNotice area="team" />
           <label className="check"><input type="checkbox" checked={hub.enabled} onChange={(e) => {
             const next = { ...hub, enabled: e.target.checked };
             setHub(next);

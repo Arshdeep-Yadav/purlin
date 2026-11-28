@@ -112,6 +112,7 @@ button:hover { border-color: var(--border-strong); }
 .queue-row, .agent-row { display: flex; align-items: center; gap: 10px; border: 1px solid var(--border-control); border-radius: var(--r-sm); padding: 10px 12px; margin-bottom: 8px; font-size: 12px; }
 .queue-actions { margin-left: auto; display: flex; gap: 6px; }
 .approval-diff { color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
+.dev-notice { border-inline-start: 2px solid var(--border-control); padding-inline-start: 8px; margin: 0 0 12px; color: var(--text-secondary); font-size: 11px; line-height: 1.5; }
 .triage-row { align-items: flex-start; }
 .triage-target { margin-top: 8px; }
 .triage-target select { height: 28px; max-width: 340px; border: 1px solid var(--border-control); border-radius: var(--r-xs); background: var(--bg-raised); color: var(--text-primary); font-size: 12px; }

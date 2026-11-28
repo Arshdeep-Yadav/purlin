@@ -64,7 +64,7 @@ $env:PURLIN_WORKSPACE = "$env:TEMP\purlin-dev"
 Verify a checkout with:
 
 ```sh
-corepack pnpm test         # 521 tests / 74 files
+corepack pnpm test         # 523 tests / 74 files
 corepack pnpm typecheck
 corepack pnpm build
 corepack pnpm check:release
@@ -176,6 +176,9 @@ Be honest about what this release is:
 - No telemetry, so production failures are reported by users, not by the app.
 - `sandbox: false` is required by the ESM preload; re-evaluate before public
   distribution.
+- **Agents, team sync and AI are still in development.** The app shows a quiet
+  in-product notice on each of those surfaces. They work, but expect rough
+  edges — no SSO or discovery for teams, and no autonomous AI writes.
 - No measured usage, retention, or revenue. Treat this as a private
   design-partner alpha. [Production audit and founder review](docs/releases/ALPHA.md).
 

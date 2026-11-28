@@ -5,6 +5,7 @@ import type { SurfaceModel } from '@a2ui/web_core';
 import type { Issue } from '@purlin/core';
 import type { AiStatus, Member, Profile } from '../shared';
 import { createGuideProcessor, deleteSurfaceMessages, meetingMessages, pollMessages, reviewMessages } from './a2ui';
+import { DevNotice } from './DevNotice.js';
 import { findGuideAnswer, GUIDE, GUIDE_SUGGESTIONS, guideExcerpt, type GuideAnswer, type GuideDestination } from './guide';
 import { clearChatState, nextMessageId } from './assistantState';
 import { describeProposal, planToolAction, requiresSecondConfirm, TOOL_CATALOG_TEXT, type PlannedAction } from './manageTools';
@@ -250,7 +251,7 @@ export function AssistantView({ prefill, onNavigate, issues, members, contextTex
           <h1>{manage ? 'Agent chat' : 'Guide'}</h1>
           <p>
             {manage
-              ? 'Ask the model to manage Purlin. Every change is a proposal until you approve it.'
+              ? <><span>Ask the model to manage Purlin. Every change is a proposal until you approve it.</span><DevNotice area="ai" /></>
               : 'Ask how to do something in Purlin. Answers come from this product, not from the internet.'}
           </p>
         </div>

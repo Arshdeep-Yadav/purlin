@@ -123,7 +123,7 @@ and the pure dispatch outcome. Full suite: 514 passed / 72 files.
 ```
 corepack pnpm build
 corepack pnpm typecheck
-corepack pnpm test          # 521 passed (74 files) after token lifetime fix
+corepack pnpm test          # 523 passed (74 files) after in-development notices
 corepack pnpm check:release
 node <temp>/check-links.mjs
 ```

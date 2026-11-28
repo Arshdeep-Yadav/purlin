@@ -21,6 +21,7 @@ import type {
 import { ACTIVITY_LABELS, handoffToPrompt, heartbeatAgeLabel, visibleActivities, visiblePlan } from './agentActivity.js';
 import { failedDispatch } from './dispatchOutcome.js';
 import { patchDiff } from './approvalDiff.js';
+import { DevNotice } from './DevNotice.js';
 import { AssistantView } from './AssistantView';
 import { AudienceView, BoardEditor } from './Board';
 import { AiPanel } from './AiPanel';
@@ -997,7 +998,7 @@ export default function App() {
           {view === 'agents' && (
             <div className="agents-view">
               <div className="page-head">
-                <div><h1>Agents</h1><p>Who is working, who is blocked, and what they last said.</p></div>
+                <div><h1>Agents</h1><p>Who is working, who is blocked, and what they last said.</p><DevNotice area="agents" /></div>
                 <button className="ghost" onClick={() => { setGuideSeed('How do agents claim and hand off work?'); dispatch({ type: 'navigate', view: 'assistant' }); }}>Ask the guide</button>
               </div>
               <form className="agent-form" onSubmit={(event) => {
