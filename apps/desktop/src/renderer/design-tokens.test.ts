@@ -51,10 +51,13 @@ describe('button hierarchy contract', () => {
     expect(styles).toContain('button { background: var(--bg-raised); color: var(--text-primary); border: 1px solid var(--border-control);');
   });
 
-  it('defines exactly one solid primary class and uses it once in App.tsx', () => {
+  it('defines one solid primary class and at most one per view', () => {
     expect(styles).toMatch(/\.primary \{[^}]*background: var\(--accent-solid\);[^}]*color: var\(--accent-fg\);/);
     expect(styles.match(/^\.primary \{/gm)?.length).toBe(1);
-    expect(app.match(/className="primary"/g)?.length).toBe(1);
+    const issues = app.slice(app.indexOf("{view === 'issues' && ("), app.indexOf("{view === 'inbox' && ("));
+    const queue = app.slice(app.indexOf("{view === 'queue' && ("), app.indexOf("{view === 'agents' && ("));
+    expect(issues.match(/className="primary"/g)?.length ?? 0).toBe(1);
+    expect(queue.match(/className="primary"/g)?.length ?? 0).toBe(1);
   });
 });
 

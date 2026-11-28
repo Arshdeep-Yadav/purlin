@@ -20,6 +20,7 @@ import type {
 } from '../shared';
 import { ACTIVITY_LABELS, handoffToPrompt, heartbeatAgeLabel, visibleActivities, visiblePlan } from './agentActivity.js';
 import { failedDispatch } from './dispatchOutcome.js';
+import { patchDiff } from './approvalDiff.js';
 import { AssistantView } from './AssistantView';
 import { AudienceView, BoardEditor } from './Board';
 import { AiPanel } from './AiPanel';
@@ -913,10 +914,10 @@ export default function App() {
                   <div className="queue-row" key={approval.id} data-purlin-id={`approval-${approval.id}`}>
                     <div>
                       <span className="ident">{issue?.identifier ?? approval.issueId}</span>
-                      <span className="muted"> agent {approval.actorId} proposes {describePatch(approval.issueId, approval.patchJson)}</span>
+                      <span className="approval-diff"> Nothing written yet · Now: {patchDiff(issue, approval.patchJson).before} · Proposed: {patchDiff(issue, approval.patchJson).after}</span>
                     </div>
                     <div className="queue-actions">
-                      <button onClick={() => void refreshAfter(() => window.purlin.approval(approval.id, 'approve'))}>Approve</button>
+                      <button className="primary" onClick={() => void refreshAfter(() => window.purlin.approval(approval.id, 'approve'))}>Approve</button>
                       <button className="ghost" onClick={() => void refreshAfter(() => window.purlin.approval(approval.id, 'reject'))}>Reject</button>
                     </div>
                   </div>
@@ -988,7 +989,7 @@ export default function App() {
                 </div>
               )}
               {approvals.length === 0 && conflicts.length === 0 && elicitations.length === 0 && digests.every((digest) => digest.status !== 'pending') && presence.every((agent) => agent.state !== 'blocked' || agent.stale) && (
-                <div className="empty"><p>Nothing is waiting on you.</p></div>
+                <div className="empty"><p>Nothing is waiting on you.</p><p className="field-hint">Agents propose changes. Nothing is written until you approve it here.</p></div>
               )}
             </div>
           )}

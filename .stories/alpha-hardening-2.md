@@ -3,7 +3,7 @@
 **ID:** alpha-hardening-2
 **Epic:** alpha-hardening
 **Sprint:** 1
-**Status:** todo
+**Status:** review
 **Points:** 3
 
 ## Context
@@ -12,17 +12,17 @@ The design reviewer found the approval row showed `field: value` beside two near
 
 ## Acceptance Criteria
 
-- [ ] Each approval row shows a before-to-after diff and the words "nothing written yet".
-- [ ] The empty Decision queue states the invariant.
-- [ ] Approve is the single primary action after the diff.
-- [ ] Existing token hooks and stable `data-purlin-id` counts are preserved.
+- [x] Each approval row shows a before-to-after diff and the words "nothing written yet".
+- [x] The empty Decision queue states the invariant.
+- [x] Approve is the single primary action after the diff.
+- [x] Existing token hooks and stable `data-purlin-id` counts are preserved.
 
 ## Technical Notes
 
-Use existing design tokens and the `field-hint` / `provider-guide` patterns. Accent stays reserved for focus and the single committed CTA.
+**Evidence:** `patchDiff` is a tested pure helper; the queue row shows current versus proposed values, Approve is the one solid primary in that view, and the empty queue states the invariant. The primary-CTA guard was revised from a global count of one to at most one per view, since Issues and Queue are never visible together. 516 tests / 73 files green.
 
 ## Definition of Done
 
-- [ ] Tests written first cover the acceptance criteria
-- [ ] Code review and verification loop passed
+- [x] Tests written first cover the acceptance criteria
+- [x] Code review and verification loop passed
 - [ ] Code merged to main
