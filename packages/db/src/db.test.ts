@@ -205,6 +205,25 @@ describe('atomic claims', () => {
     expect(claim('ac3', 'codex', 's1').ok).toBe(true);
   });
 
+  it('reports a lost claim instead of silently refreshing another agent\'s', () => {
+    const db = workspace();
+    db.dispatch({ type: 'issue.create', commandId: 'lc0', actor: { type: 'user', id: 'local' }, input: { title: 'Lost claim' } });
+    const issue = db.listIssues()[0]!;
+    db.dispatch({ type: 'issue.claim', commandId: 'lc1', actor: { type: 'agent', id: 'codex', sessionId: 's1' },
+      input: { issueId: issue.id, agentId: 'codex', sessionId: 's1' } });
+    const before = db.listClaims()[0]!;
+    const lost = db.dispatch({ type: 'issue.heartbeat', commandId: 'lc2', actor: { type: 'agent', id: 'claude', sessionId: 's2' },
+      input: { issueId: issue.id, agentId: 'claude', sessionId: 's2' } });
+    expect(lost.ok).toBe(false);
+    if (!lost.ok) {
+      expect(lost.error.code).toBe('CLAIM_LOST');
+      expect(lost.error.message).toContain('codex');
+    }
+    expect(db.listClaims()[0]).toMatchObject({ agentId: 'codex', sessionId: 's1' });
+    expect(db.listClaims()[0]!.heartbeatAt).toBe(before.heartbeatAt);
+    expect(db.listPresence().some((agent) => agent.agentId === 'claude')).toBe(false);
+  });
+
   it('ignores a stale remote replay that would steal a live claim', () => {
     const a = workspace();
     a.dispatch({ type: 'issue.create', commandId: 'ac4', actor: { type: 'user', id: 'local' }, input: { title: 'Replicated claim' } });

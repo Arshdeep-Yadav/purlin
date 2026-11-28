@@ -143,6 +143,25 @@ describe('MCP 2026-07-28 server', () => {
     expect(JSON.stringify(pending)).toContain('Need a decision on scope');
   });
 
+  it('keeps a stale blocked agent visible in the decision queue', async () => {
+    const { client, db } = await connected();
+    const status = await client.callTool({
+      name: 'agent_status',
+      arguments: { state: 'blocked', message: 'Stuck on scope', name: 'Stuck', icon: 'fi-10' },
+    });
+    expect(status.isError).not.toBe(true);
+    const stuck = db.listPresence()[0]!;
+    expect(stuck.stale).toBe(false);
+    db.upsertPresence(stuck.agentId, stuck.name, 'blocked', stuck.issueId, stuck.lastMessage, Date.now() - 120_000);
+    expect(db.listPresence()[0]!.stale).toBe(true);
+
+    const pending = await client.callTool({ name: 'list_decisions_pending', arguments: {} });
+    const data = (pending as unknown as { structuredContent: { blockedAgents: Array<Record<string, unknown>> } }).structuredContent;
+    expect(data.blockedAgents).toHaveLength(1);
+    expect(data.blockedAgents[0]).toMatchObject({ name: 'Stuck', stale: true });
+    expect(Number(data.blockedAgents[0]!.staleForMs)).toBeGreaterThan(90_000);
+  });
+
   it('queues agent status changes for human approval and applies them on approval', async () => {
     const { client, db } = await connected();
     seedIssue(db, 'Needs a state change');

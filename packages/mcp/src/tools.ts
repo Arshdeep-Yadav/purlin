@@ -489,7 +489,12 @@ export function registerTools(server: McpServer, db: PurlinDb, actor: Actor): vo
     return result({
       approvals: boot?.approvals ?? [],
       conflicts: boot?.conflicts ?? 0,
-      blockedAgents: db.listPresence().filter((agent) => agent.state === 'blocked' && !agent.stale),
+      // A stale blocked agent is precisely one that needs a human. Keep it in
+      // the queue, rank it above fresh blockers, and say how stale it is.
+      blockedAgents: db.listPresence()
+        .filter((agent) => agent.state === 'blocked')
+        .map((agent) => ({ ...agent, staleForMs: agent.stale ? Date.now() - agent.updatedAt : 0 }))
+        .sort((a, b) => Number(b.stale) - Number(a.stale) || b.staleForMs - a.staleForMs || b.updatedAt - a.updatedAt),
       elicitation: db.listPendingElicitations(),
     });
   });

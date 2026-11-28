@@ -941,8 +941,10 @@ export class PurlinDb {
       },
       'issue.heartbeat': (command, ctx) => {
         const { hlc } = ctx;
-        this.db.prepare('UPDATE issue_claims SET heartbeat_at = ? WHERE issue_id = ? AND session_id = ?')
-          .run(Date.now(), command.input.issueId, command.input.sessionId);
+        const changed = this.db.prepare('UPDATE issue_claims SET heartbeat_at = ? WHERE issue_id = ? AND session_id = ?')
+          .run(Date.now(), command.input.issueId, command.input.sessionId).changes;
+        // A lost claim must not publish a reassuring `working` presence.
+        if (!changed) return;
         const name = this.listPresence().find((agent) => agent.agentId === command.input.agentId)?.name ?? command.input.agentId;
         this.upsertPresence(command.input.agentId, name, 'working', command.input.issueId, 'heartbeat');
         this.recordOp(hlc, 'claim', command.input.issueId, command.type, { ...command.input });
@@ -2075,6 +2077,21 @@ export class PurlinDb {
         return err({
           code: 'CLAIM_ACTIVE',
           message: 'Another agent holds this issue. Wait for its heartbeat to expire or ask it to release the claim.',
+          field: 'issueId',
+        });
+      }
+    }
+    if (command.type === 'issue.heartbeat') {
+      const held = this.db.prepare('SELECT agent_id, session_id, heartbeat_at FROM issue_claims WHERE issue_id = ?')
+        .get(command.input.issueId) as { agent_id: string; session_id: string; heartbeat_at: number } | undefined;
+      const isSameSession = held?.agent_id === command.input.agentId && held?.session_id === command.input.sessionId;
+      if (!held || !isSameSession) {
+        const age = held ? Date.now() - held.heartbeat_at : null;
+        return err({
+          code: 'CLAIM_LOST',
+          message: held
+            ? `Claim is held by ${held.agent_id}; last heartbeat ${age}ms ago. Refresh your work context before continuing.`
+            : 'No claim exists on this issue. Claim it before sending a heartbeat.',
           field: 'issueId',
         });
       }
