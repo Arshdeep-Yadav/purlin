@@ -7,6 +7,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/server';
 import type { Actor } from '@purlin/core';
 import { PurlinDb } from '@purlin/db';
 import { createServer } from './server.js';
+import { seedIssue } from './seed-fixture.js';
 
 const agent: Actor = { type: 'agent', id: 'codex', sessionId: 's1' };
 const human: Actor = { type: 'user', id: 'local' };
@@ -30,7 +31,7 @@ async function workspace() {
 
 async function pendingElicitation(db: PurlinDb): Promise<string> {
   const client = await connect(db, agent);
-  await client.callTool({ name: 'create_issue', arguments: { title: 'Needs an answer', confirm: true } });
+  seedIssue(db, 'Needs an answer');
   const issue = db.listIssues()[0]!;
   const logged = await client.callTool({
     name: 'log_agent_activity',
@@ -74,6 +75,23 @@ describe('answer_elicitation', () => {
     expect(answered.isError).not.toBe(true);
     expect(db.listPendingElicitations()).toHaveLength(0);
     expect(db.listAgentActivities()[0]).toMatchObject({ id, status: 'resolved', response: 'Use exponential backoff' });
+  });
+
+  it('returns a resolved answer to the asking agent', async () => {
+    const db = await workspace();
+    const id = await pendingElicitation(db);
+    const humanClient = await connect(db, human);
+    await humanClient.callTool({ name: 'answer_elicitation', arguments: { id, response: 'Use exponential backoff' } });
+
+    const client = await connect(db, agent);
+    const answered = await client.callTool({ name: 'get_elicitation', arguments: { id } });
+    expect(answered.isError).not.toBe(true);
+    expect(JSON.stringify(answered)).toContain('Use exponential backoff');
+    const data = (answered as unknown as { structuredContent: { elicitation: { ageMs: number } } }).structuredContent;
+    expect(data.elicitation.ageMs).toBeGreaterThanOrEqual(0);
+
+    const context = await client.callTool({ name: 'get_work_context', arguments: {} });
+    expect(JSON.stringify(context)).toContain('Use exponential backoff');
   });
 
   it('returns a structured error for an unknown id', async () => {

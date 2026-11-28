@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { AiProviderConfig, AiSettings, AiStatus, HubDevice, LoopRecipe, RecipeSaveInput, SchemaHealth, SyncConfig, SyncStatus } from '../shared';
+import { DevNotice } from './DevNotice.js';
 
 // The custom-provider bridge is added alongside this UI; keep the renderer typed
 // against the agreed contract without touching the shared API surface here.
@@ -22,8 +23,10 @@ const DEFAULT_RECIPE_RULES = [
 
 export function SettingsView({ onEgress }: { onEgress: (active: boolean) => void }) {
   const [status, setStatus] = useState<AiStatus[]>([]);
-  const [settings, setSettings] = useState<AiSettings | null>(null);
-  const [apiKey, setApiKey] = useState('');
+  // Safe defaults render on frame 1; real settings replace them when the IPC
+  // read resolves. No loading screen, and a failed read cannot open cloud egress.
+  const [settings, setSettings] = useState<AiSettings>({ localOnly: true, cloudAllowed: false, consentLevel: 'S0' });
+  const [builtinKeys, setBuiltinKeys] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [messageError, setMessageError] = useState(false);
   const fail = (error: unknown) => {
@@ -70,8 +73,6 @@ export function SettingsView({ onEgress }: { onEgress: (active: boolean) => void
       setSettings({ localOnly: true, cloudAllowed: false, consentLevel: 'S0' });
     });
   }, []);
-
-  if (!settings) return <div className="muted">Loading settings…</div>;
 
   const refreshRecipes = async () => setRecipes(await window.purlin.recipes());
 
@@ -169,24 +170,34 @@ export function SettingsView({ onEgress }: { onEgress: (active: boolean) => void
       </section>
       <section className="settings-block">
         <h2>Providers</h2>
-        {status.map((provider) => (
+        <DevNotice area="ai" />
+        <p className="muted">Connect a model in three steps:</p>
+        <ol className="provider-guide">
+          <li>Local: install Ollama, run <code>ollama pull llama3.2</code>, then add a local provider with base URL <code>http://127.0.0.1:11434/v1</code> and model <code>llama3.2</code>.</li>
+          <li>Cloud: save a key on a cloud provider below, then tick “Allow opt-in cloud providers” above. The egress badge shows while a call is active.</li>
+          <li>Open Guide → Manage with LLM. Every write arrives as a proposal you approve.</li>
+        </ol>
+        {status.map((provider) => {
+          const key = builtinKeys[provider.id] ?? '';
+          return (
           <div className="provider" key={provider.id}>
             <div><strong>{provider.label}</strong> <span className="muted">{provider.kind} · {provider.model}</span></div>
-            <div className="muted">{provider.kind === 'cloud' ? (provider.configured ? `Configured · …${provider.last4}` : 'No key configured') : 'Runs on this machine'}</div>
+            <div className="muted">{provider.kind === 'cloud' ? (provider.configured ? `Configured · …${provider.last4}` : 'No key configured') : 'Local · start the provider to use it'}</div>
             {provider.kind === 'cloud' && (
               <div className="provider-key">
-                <input type="password" aria-label={`${provider.label} API key`} value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="Paste API key" />
-                <button disabled={!apiKey} onClick={() => {
-                  void window.purlin.aiConfigure(provider.id, apiKey).then((next) => {
+                <input type="password" aria-label={`${provider.label} API key`} value={key} onChange={(e) => setBuiltinKeys({ ...builtinKeys, [provider.id]: e.target.value })} placeholder="Paste API key" />
+                <button disabled={!key} onClick={() => {
+                  void window.purlin.aiConfigure(provider.id, key).then((next) => {
                     setStatus(next);
-                    setApiKey('');
+                    setBuiltinKeys({ ...builtinKeys, [provider.id]: '' });
                     succeed('Key stored in OS keychain.');
                   }).catch((error: unknown) => fail(error));
                 }}>Save key</button>
               </div>
             )}
           </div>
-        ))}
+          );
+        })}
         {message && (
           <div
             className={messageError ? 'error' : 'muted'}
@@ -211,10 +222,12 @@ export function SettingsView({ onEgress }: { onEgress: (active: boolean) => void
           </label>
           <label className="field">Base URL
             <input data-purlin-id="custom-provider-base-url" value={customUrl} onChange={(e) => setCustomUrl(e.target.value)} placeholder="http://127.0.0.1:11434/v1" />
+            <span className="field-hint">Ollama: <code>http://127.0.0.1:11434/v1</code> · LM Studio: <code>http://localhost:1234/v1</code></span>
             {customErrors.baseUrl && <span className="field-error" role="alert">{customErrors.baseUrl}</span>}
           </label>
           <label className="field">Model
             <input data-purlin-id="custom-provider-model" value={customModel} onChange={(e) => setCustomModel(e.target.value)} placeholder="model-name" />
+            <span className="field-hint">The name you pass to <code>/chat/completions</code>, e.g. <code>llama3.2</code>.</span>
             {customErrors.model && <span className="field-error" role="alert">{customErrors.model}</span>}
           </label>
           <button data-purlin-id="custom-provider-add" onClick={() => void addProvider()}>Add provider</button>
@@ -227,7 +240,7 @@ export function SettingsView({ onEgress }: { onEgress: (active: boolean) => void
               <div className="provider" key={provider.id} data-purlin-id={`custom-provider-${provider.id}`}>
                 <div><strong>{provider.label}</strong> <span className="muted">{provider.kind} · {provider.model}</span></div>
                 <div className="muted">{provider.baseUrl}</div>
-                <div className="muted">{provider.kind === 'cloud' ? (state?.configured ? `Configured · …${state.last4}` : 'No key configured') : 'Runs on this machine'}</div>
+                <div className="muted">{provider.kind === 'cloud' ? (state?.configured ? `Configured · …${state.last4}` : 'No key configured') : 'Local · start the provider to use it'}</div>
                 {provider.kind === 'cloud' && (
                   <div className="provider-key">
                     <input type="password" aria-label={`${provider.label} API key`} data-purlin-id={`custom-provider-key-${provider.id}`} value={key} onChange={(e) => setCustomKeys({ ...customKeys, [provider.id]: e.target.value })} placeholder="Paste API key" />
@@ -249,40 +262,38 @@ export function SettingsView({ onEgress }: { onEgress: (active: boolean) => void
       {hub && (
         <section className="settings-block">
           <h2>Team hub</h2>
+          <DevNotice area="team" />
           <label className="check"><input type="checkbox" checked={hub.enabled} onChange={(e) => {
             const next = { ...hub, enabled: e.target.checked };
             setHub(next);
             void window.purlin.syncConfigure(next).catch((error: unknown) => fail(error));
-          }} /> Enable LAN sync</label>
+          }} /> Sync with hub</label>
+          <p className="field-hint">Ask the hub owner for a six-digit code. Your name or email is shown to teammates so they know who joined — it is not a sign-in.</p>
           <label className="field">Hub URL
             <input value={hub.url} onChange={(e) => setHub({ ...hub, url: e.target.value })} placeholder="http://192.168.1.10:7420" />
           </label>
-          <label className="field">Pairing token
-            <input type="password" value={hub.token} onChange={(e) => setHub({ ...hub, token: e.target.value })} placeholder="purlin_hub_…" />
+          <label className="field">Code from hub
+            <input data-purlin-id="hub-pair-code" value={pairCode} onChange={(e) => setPairCode(e.target.value)} placeholder="123456" inputMode="numeric" />
           </label>
-          <button onClick={() => {
-            void window.purlin.syncConfigure(hub).then(() => succeed('Hub settings saved.'))
-              .catch((error: unknown) => fail(error));
-          }}>Save hub settings</button>
-          <p className="muted">Paste the code the hub issued and a name for this device. Team mode relays through that hub — no sign-in, no device discovery.</p>
-          <label className="field">Pairing code
-            <input data-purlin-id="hub-pair-code" value={pairCode} onChange={(e) => setPairCode(e.target.value)} placeholder="Six-digit code" />
-          </label>
-          <label className="field">Device name
-            <input data-purlin-id="hub-pair-name" value={pairName} onChange={(e) => setPairName(e.target.value)} placeholder="This laptop" />
+          <label className="field">Your name or email
+            <input data-purlin-id="hub-pair-name" value={pairName} onChange={(e) => setPairName(e.target.value)} placeholder="you@example.com" />
           </label>
           <button data-purlin-id="hub-pair" onClick={() => {
-            void Promise.resolve(window.purlin.pair?.(pairCode.trim(), pairName.trim())).then((response) => {
+            void (async () => {
+              await window.purlin.syncConfigure({ ...hub, enabled: true });
+              const response = await window.purlin.pair?.(pairCode.trim(), pairName.trim());
               if (!response || response.ok === false) {
-                fail(response && 'error' in response ? new Error(response.error.message) : new Error('Unable to pair with hub.'));
+                fail(response && 'error' in response ? new Error(response.error.message) : new Error('Unable to connect to the hub.'));
                 return;
               }
-              succeed('Device paired. Token saved on this device.');
+              succeed(`Connected as ${pairName.trim() || 'teammate'}. Device token saved here.`);
               setPairCode('');
-              void Promise.resolve(window.purlin.syncConfig?.()).then((next) => { if (next) setHub(next); }).catch(() => undefined);
-              void Promise.resolve(window.purlin.syncDevices?.()).then(setDevices).catch(() => undefined);
-            }).catch((error: unknown) => fail(error));
-          }}>Pair with hub</button>
+              const next = await window.purlin.syncConfig?.();
+              if (next) setHub(next);
+              const connected = await window.purlin.syncDevices?.();
+              if (connected) setDevices(connected);
+            })().catch((error: unknown) => fail(error));
+          }}>Connect to team</button>
           {devices.length > 0 && (
             <div className="hub-devices" data-purlin-id="hub-devices">
               <div className="muted">Connected devices</div>

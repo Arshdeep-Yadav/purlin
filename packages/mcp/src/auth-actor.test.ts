@@ -11,6 +11,7 @@ import { PurlinDb } from '@purlin/db';
 import { authorize, createToken, sessionFromTokenId } from './auth.js';
 import { createServer } from './server.js';
 import { registerTools } from './tools.js';
+import { seedIssue } from './seed-fixture.js';
 
 const cleanups: Array<() => void> = [];
 
@@ -60,7 +61,7 @@ describe('MCP token actor binding', () => {
     expect(authA.actor.sessionId).not.toBe(authB.actor.sessionId);
 
     const first = await connect(db, authA.actor);
-    await first.callTool({ name: 'create_issue', arguments: { title: 'Bound claim', confirm: true } });
+    seedIssue(db, 'Bound claim');
     const issue = db.listIssues()[0]!;
     const claimed = await first.callTool({ name: 'claim_issue', arguments: { id: issue.identifier } });
     expect(claimed.isError).not.toBe(true);

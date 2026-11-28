@@ -12,7 +12,7 @@ import {
   addCustomProvider, clearCustomProviderKey, readCustomProviders, removeCustomProvider,
   type AiProviderConfigInput,
 } from './custom-providers.js';
-import { err, ok, type Actor, type Command, type DigestStatus, type DomainError, type MemoryStatus, type RecipeSaveInput, type Result } from '@purlin/core';
+import { err, isHumanOnlyCommand, ok, type Actor, type Command, type DigestStatus, type DomainError, type MemoryStatus, type RecipeSaveInput, type Result } from '@purlin/core';
 import { PurlinDb } from '@purlin/db';
 import { SyncEngine } from '@purlin/sync';
 import { AiFailure, classifyRef, runAiRequest, type AiRequest } from '@purlin/ai';
@@ -326,6 +326,9 @@ function registerIpc(): void {
   handle('cmd:dispatch', (_event, command: Command) => {
     const actor = validateCommandActor(command?.actor);
     if (!actor.ok) return actor;
+    if (actor.value.type !== 'user' && isHumanOnlyCommand(String(command?.type))) {
+      return err({ code: 'HUMAN_REQUIRED', message: 'Only a human can approve a write or change workspace rules' });
+    }
     return db?.dispatch(command) ?? { ok: false, error: { code: 'NO_DB', message: 'Database not ready' } };
   });
   handle('search:query', (_event, query: string) => db?.search(query) ?? []);
@@ -498,7 +501,9 @@ function registerIpc(): void {
     if (!config.url) {
       return err({ code: 'NOT_CONFIGURED', message: 'Set a hub URL in Settings before pairing' });
     }
-    const result = await pairWithHub(fetch, config.url, String(code ?? '').trim(), String(name ?? '').trim() || 'device');
+    // A username or email is a display identity for teammates, not an account.
+    const identity = String(name ?? '').trim().slice(0, 80) || 'teammate';
+    const result = await pairWithHub(fetch, config.url, String(code ?? '').trim(), identity);
     if (!result.ok) return result;
     saveSyncConfig({ ...config, token: result.value.token, enabled: true });
     db?.setSetting('hub.lastError', '');

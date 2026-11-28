@@ -86,14 +86,24 @@ log_decision({
 
 ```
 add_comment("PUR-142", "Implemented retry with jitter (1/4/16/64s ±20%), DLQ on exhaustion, dedupe by event id. Tests: 12 pass (billing/retry.test.ts). Commit: 4f2a91c.")
-update_issue("PUR-142", { patch: { state: "In Review" } }, { confirm: true })
+update_issue("PUR-142", { patch: { state: "In Review" } })
 ```
 
-**Agent:** "PUR-142 is in review with evidence on the ticket. The board's
-'Failure modes' frame mentions clock skew, which is not covered by tests yet —
-I did not expand scope. Want a follow-up issue?"
+```jsonc
+{ "proposal": { "id": "PUR-142", "patch": { "state": "In Review" } },
+  "note": "Propose only. Nothing has been written yet." }
+```
 
-**User:** "Yes, low priority."
+**Agent:** "I've proposed moving PUR-142 to In Review. Nothing is written yet —
+approve it in the Decision queue if you want it applied. The board's 'Failure
+modes' frame mentions clock skew, which is not covered by tests yet; I did not
+expand scope. Want a follow-up issue?"
+
+**User:** "Yes, low priority." *(approves the state-change proposal in the Decision queue)*
+
+```jsonc
+{ "approved": "apr_2b", "applied": true, "issue": { "identifier": "PUR-142", "state": "In Review" } }
+```
 
 ```
 create_issue({
@@ -102,10 +112,12 @@ create_issue({
   project: "proj_01",
   state: "backlog",
   priority: 4,
-  labels: ["tests"],
-  confirm: true
+  labels: ["tests"]
 })
 ```
+
+**Agent:** "Proposed PUR-157 with those fields. Nothing written yet — approve in
+the Decision queue." *(User approves in the queue.)*
 
 ```jsonc
 { "identifier": "PUR-157" }
@@ -120,5 +132,6 @@ create_issue({
 2. The board was read before designing; it contained the actual backoff values.
 3. A missing decision was noticed and recorded, with alternatives.
 4. The comment was three lines of evidence, not a narrative.
-5. Scope was not expanded silently — a follow-up was proposed and confirmed.
-6. Nothing was written without a visible confirmation.
+5. Scope was not expanded silently — a follow-up was proposed, not assumed.
+6. The agent never passed `confirm`. Every write became a proposal and a human
+   approved it in the Decision queue.

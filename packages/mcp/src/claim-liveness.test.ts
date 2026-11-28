@@ -8,6 +8,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/server';
 import type { Actor } from '@purlin/core';
 import { PurlinDb } from '@purlin/db';
 import { createServer } from './server.js';
+import { seedIssue } from './seed-fixture.js';
 
 const agent: Actor = { type: 'agent', id: 'codex', sessionId: 's1' };
 const other: Actor = { type: 'agent', id: 'claude', sessionId: 's2' };
@@ -44,8 +45,7 @@ describe('shared claim liveness in MCP readiness', () => {
     const db = await workspace();
     const client = await connect(db, agent);
     const second = await connect(db, other);
-    const created = await client.callTool({ name: 'create_issue', arguments: { title: 'Contested', confirm: true } });
-    expect(created.isError).not.toBe(true);
+    seedIssue(db, 'Contested');
     const issue = db.listIssues()[0]!;
     const claimed = await client.callTool({ name: 'claim_issue', arguments: { id: issue.identifier } });
     expect(claimed.isError).not.toBe(true);
@@ -66,7 +66,7 @@ describe('shared claim liveness in MCP readiness', () => {
   it('advertises an expired claim (90s or older) as ready', async () => {
     const db = await workspace();
     const client = await connect(db, agent);
-    await client.callTool({ name: 'create_issue', arguments: { title: 'Expired', confirm: true } });
+    seedIssue(db, 'Expired');
     const issue = db.listIssues()[0]!;
     await client.callTool({ name: 'claim_issue', arguments: { id: issue.identifier } });
 

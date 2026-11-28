@@ -63,6 +63,26 @@ describe('custom provider settings contract', () => {
     expect(handlers).toMatch(/catch \(error\) \{/);
   });
 
+  it('keeps each built-in cloud key in its own input', () => {
+    const settings = read('src/renderer/SettingsView.tsx');
+    expect(settings).toContain('builtinKeys');
+    expect(settings).toContain('builtinKeys[provider.id]');
+    expect(settings).not.toContain('value={apiKey}');
+  });
+
+  it('gives a first-time user a concrete path from provider to Guide', () => {
+    const settings = read('src/renderer/SettingsView.tsx');
+    expect(settings).toContain('Connect a model in three steps');
+    expect(settings).toContain('ollama pull');
+    expect(settings).toContain('Guide');
+    expect(settings).toContain('className="provider-guide"');
+    expect(settings).toContain('className="field-hint"');
+    const styles = read('src/renderer/app.css');
+    expect(styles).toContain('.provider-guide li');
+    expect(styles).toContain('var(--font-mono)');
+    expect(styles).toContain('var(--text-secondary)');
+  });
+
   it('stays zero-loading and keeps the existing settings hooks intact', () => {
     const settings = read('src/renderer/SettingsView.tsx');
     expect(settings).not.toMatch(/className=["'][^"']*(spinner|skeleton|loading)[^"']*["']/i);

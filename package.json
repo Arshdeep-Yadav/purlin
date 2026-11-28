@@ -6,10 +6,11 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
+    "lint": "node scripts/check-boundaries.mjs",
     "typecheck": "corepack pnpm -r --if-present typecheck",
     "build": "corepack pnpm -r --if-present build",
     "dev": "corepack pnpm --filter @purlin/desktop dev",
-    "check:release": "node scripts/check-release.mjs"
+    "check:release": "corepack pnpm lint && node scripts/check-release.mjs"
   },
   "devDependencies": {
     "@types/node": "24.19.0",

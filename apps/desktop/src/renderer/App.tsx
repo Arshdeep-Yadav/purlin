@@ -19,6 +19,9 @@ import type {
   Activity, AgentActivity, AgentMemory, AgentPlanStep, Approval, ApprovalHistoryEntry, ApprovalLatency, Attachment, AuthStatus, Bootstrap, Conflict, Cycle, CycleProgress, GuidanceDoc, Member, Presence, Profile, Relation, SearchHit, SyncStatus,
 } from '../shared';
 import { ACTIVITY_LABELS, handoffToPrompt, heartbeatAgeLabel, visibleActivities, visiblePlan } from './agentActivity.js';
+import { failedDispatch } from './dispatchOutcome.js';
+import { patchDiff } from './approvalDiff.js';
+import { DevNotice } from './DevNotice.js';
 import { AssistantView } from './AssistantView';
 import { AudienceView, BoardEditor } from './Board';
 import { AiPanel } from './AiPanel';
@@ -334,15 +337,17 @@ export default function App() {
     try {
       response = await window.purlin.dispatch(command);
     } catch (error) {
-      stateRef.current = before;
-      setState(before);
-      notify(String(error));
+      const outcome = failedDispatch(before, error);
+      stateRef.current = outcome.state;
+      setState(outcome.state);
+      notify(outcome.message);
       return false;
     }
     if (!response.ok) {
-      stateRef.current = before;
-      setState(before);
-      notify(response.error.message);
+      const outcome = failedDispatch(before, response.error);
+      stateRef.current = outcome.state;
+      setState(outcome.state);
+      notify(outcome.message);
       return false;
     }
     if (response.value && 'identifier' in response.value) {
@@ -910,10 +915,10 @@ export default function App() {
                   <div className="queue-row" key={approval.id} data-purlin-id={`approval-${approval.id}`}>
                     <div>
                       <span className="ident">{issue?.identifier ?? approval.issueId}</span>
-                      <span className="muted"> agent {approval.actorId} proposes {describePatch(approval.issueId, approval.patchJson)}</span>
+                      <span className="approval-diff"> Nothing written yet · Now: {patchDiff(issue, approval.patchJson).before} · Proposed: {patchDiff(issue, approval.patchJson).after}</span>
                     </div>
                     <div className="queue-actions">
-                      <button onClick={() => void refreshAfter(() => window.purlin.approval(approval.id, 'approve'))}>Approve</button>
+                      <button className="primary" onClick={() => void refreshAfter(() => window.purlin.approval(approval.id, 'approve'))}>Approve</button>
                       <button className="ghost" onClick={() => void refreshAfter(() => window.purlin.approval(approval.id, 'reject'))}>Reject</button>
                     </div>
                   </div>
@@ -985,7 +990,7 @@ export default function App() {
                 </div>
               )}
               {approvals.length === 0 && conflicts.length === 0 && elicitations.length === 0 && digests.every((digest) => digest.status !== 'pending') && presence.every((agent) => agent.state !== 'blocked' || agent.stale) && (
-                <div className="empty"><p>Nothing is waiting on you.</p></div>
+                <div className="empty"><p>Nothing is waiting on you.</p><p className="field-hint">Agents propose changes. Nothing is written until you approve it here.</p></div>
               )}
             </div>
           )}
@@ -993,7 +998,7 @@ export default function App() {
           {view === 'agents' && (
             <div className="agents-view">
               <div className="page-head">
-                <div><h1>Agents</h1><p>Who is working, who is blocked, and what they last said.</p></div>
+                <div><h1>Agents</h1><p>Who is working, who is blocked, and what they last said.</p><DevNotice area="agents" /></div>
                 <button className="ghost" onClick={() => { setGuideSeed('How do agents claim and hand off work?'); dispatch({ type: 'navigate', view: 'assistant' }); }}>Ask the guide</button>
               </div>
               <form className="agent-form" onSubmit={(event) => {

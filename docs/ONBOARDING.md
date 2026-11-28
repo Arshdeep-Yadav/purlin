@@ -23,6 +23,54 @@ is no flag that can drift from the workspace. Buttons are verb-first and copy
 uses "you". `Skip setup` persists only `purlin.onboarding.dismissed` in renderer
 storage — it never touches auth or blocks offline use.
 
+## Connect an LLM
+
+Settings → Providers is the entry point. Copy in the panel is deliberately concrete:
+
+1. **Local (default).** Install Ollama, run `ollama pull llama3.2`, then add a
+   custom provider: kind `local`, base URL `http://127.0.0.1:11434/v1`, model
+   `llama3.2`. LM Studio uses `http://localhost:1234/v1`.
+2. **Cloud (opt-in).** Save a key on a cloud provider, then tick "Allow opt-in
+   cloud providers". The egress badge shows while a call is active. Local-only
+   mode blocks every cloud call.
+3. **Use it.** Open Guide → Manage with LLM. The model picks from a bounded tool
+   catalog and every write arrives as a proposal you approve. Nothing lands
+   without that approval.
+
+A local provider that is not running simply cannot answer; the panel says
+"Local · start the provider to use it" rather than implying it is live.
+
+## Connect a coding agent
+
+The MCP server speaks stdio and stateless HTTP. Point your agent at the workspace
+folder — no token is needed for stdio (the local OS user is the trust boundary):
+
+```json
+{
+  "mcpServers": {
+    "purlin": {
+      "command": "node",
+      "args": [
+        "<repo>/packages/mcp/dist/cli.js",
+        "stdio",
+        "--workspace",
+        "<path to your purlin workspace>"
+      ]
+    }
+  }
+}
+```
+
+For HTTP, mint a scoped token and pass it as a bearer credential:
+
+```sh
+purlin-mcp token --name codex --scopes read,write:issues --workspace <workspace>
+purlin-mcp http --port 7421 --workspace <workspace>
+```
+
+Agents propose; a human decides in the Decision queue. See
+[custom providers](CUSTOM-PROVIDERS.md) and the [skill bundle](../skills/purlin/SKILL.md).
+
 ## Trust signals in the first session
 
 Shown in the onboarding panel with stable hooks:
@@ -33,11 +81,16 @@ Shown in the onboarding panel with stable hooks:
 
 ## Team entry
 
-Settings → Team → "Connect your hub": paste the hub URL, then the relay token
-the hub issued out of band. Copy: "Paste your hub URL and the token it issued.
-Team mode relays through that hub — no sign-in, no device discovery, no live
-co-editing." Actions: `Connect hub`, `Join with token`, then `Sync now` or
-`Stay local`. No SSO, email invites, or discovery.
+Settings → Team hub → "Connect to team": enter the hub URL, the six-digit code
+the hub owner gave you, and **your name or email**. The identity is shown to
+teammates in the connected-devices list so they know who joined; it is not an
+account or a sign-in, and no email is sent. The device token is saved
+automatically on a successful connection — there is no separate token field to
+copy. Copy: "Ask the hub owner for a six-digit code. Your name or email is shown
+to teammates so they know who joined — it is not a sign-in."
+
+No SSO, email invites, discovery or live co-editing. The hub remains a dumb
+relay; approvals stay human-only.
 
 ## Tests
 

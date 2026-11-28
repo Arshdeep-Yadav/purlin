@@ -34,8 +34,10 @@ Follow these rules whenever operating on a Purlin workspace through MCP tools.
    to improvise.
 6. **Proposals require human confirmation.** `create_issue`, `update_issue`,
    `create_doc`, and `create_frame` return diff proposals. Show the diff clearly
-   and never pass `confirm: true` without explicit human approval for that exact
-   change. One approval covers one batch, not future edits.
+   and never pass `confirm: true` — the server rejects it with `HUMAN_REQUIRED`
+   because an agent cannot approve its own write. The human applies the change
+   in the Decision queue or a Guide proposal card. One approval covers one
+   batch, not future edits.
 7. **Log rationale and discovered work.** For a non-obvious choice, call
    `log_decision` with `context`, `decision`, and rejected `alternatives`. For an
    unrelated bug found while coding, file a proposal linked via

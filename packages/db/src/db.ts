@@ -50,6 +50,7 @@ import {
   DIGEST_STATUSES,
   CLAIM_LIVE_MS,
   isClaimLive,
+  isHumanOnlyCommand,
 } from '@purlin/core';
 
 export interface BootstrapPayload {
@@ -940,8 +941,10 @@ export class PurlinDb {
       },
       'issue.heartbeat': (command, ctx) => {
         const { hlc } = ctx;
-        this.db.prepare('UPDATE issue_claims SET heartbeat_at = ? WHERE issue_id = ? AND session_id = ?')
-          .run(Date.now(), command.input.issueId, command.input.sessionId);
+        const changed = this.db.prepare('UPDATE issue_claims SET heartbeat_at = ? WHERE issue_id = ? AND session_id = ?')
+          .run(Date.now(), command.input.issueId, command.input.sessionId).changes;
+        // A lost claim must not publish a reassuring `working` presence.
+        if (!changed) return;
         const name = this.listPresence().find((agent) => agent.agentId === command.input.agentId)?.name ?? command.input.agentId;
         this.upsertPresence(command.input.agentId, name, 'working', command.input.issueId, 'heartbeat');
         this.recordOp(hlc, 'claim', command.input.issueId, command.type, { ...command.input });
@@ -981,9 +984,18 @@ export class PurlinDb {
           const issue = this.loadState()?.issues[row.issue_id];
           if (issue) this.reindex(issue.id, 'issue', issue.title, issue.description);
         }
+        // State ids are workspace-local; carry the name so replicas can resolve
+        // the same workflow state instead of falling back to their default.
+        const stateNameOf = (stateId: unknown) => typeof stateId === 'string'
+          ? (this.db.prepare('SELECT name FROM states WHERE id = ?').get(stateId) as { name: string } | undefined)?.name
+          : undefined;
+        const patchForOp = { ...patch, ...(stateNameOf(patch.stateId) ? { stateName: stateNameOf(patch.stateId) } : {}) };
+        const beforeForOp = beforeRow
+          ? { ...beforeRow, ...(stateNameOf(beforeRow.state_id) ? { stateName: stateNameOf(beforeRow.state_id) } : {}) }
+          : null;
         this.recordOp(hlc, 'approval', command.input.id, command.type, {
           id: command.input.id, issueId: row.issue_id, decision: command.input.decision,
-          patch, before: beforeRow ?? null, approverId: command.actor.id,
+          patch: patchForOp, before: beforeForOp, approverId: command.actor.id,
         });
       },
       'approval.revert': (command, _ctx) => {
@@ -1629,11 +1641,17 @@ export class PurlinDb {
     }));
   }
 
-  /** A replica may use different state ids; fall back to this workspace's default state. */
+  /**
+   * State ids are workspace-local. Resolve by id when the state exists here,
+   * then by name (carried in replicated approval payloads), then fall back to
+   * this workspace's default state.
+   */
   private localStateId(value: unknown): unknown {
-    const stateId = typeof value === 'string' ? value : '';
-    if (stateId && this.db.prepare('SELECT 1 FROM states WHERE id = ?').get(stateId)) return stateId;
-    return this.getMeta()?.states[0]?.id ?? '';
+    const key = typeof value === 'string' ? value : '';
+    if (!key) return this.getMeta()?.states[0]?.id ?? '';
+    if (this.db.prepare('SELECT 1 FROM states WHERE id = ?').get(key)) return key;
+    const byName = this.db.prepare('SELECT id FROM states WHERE name = ? ORDER BY position LIMIT 1').get(key) as { id: string } | undefined;
+    return byName?.id ?? this.getMeta()?.states[0]?.id ?? '';
   }
 
   private applyApprovalPatch(issueId: string, patch: Record<string, unknown>, hlc: string, resolveState = false): void {
@@ -1643,7 +1661,7 @@ export class PurlinDb {
       if (patch[key] === undefined) continue;
       fields.push(`${column} = ?`);
       values.push(key === 'labels' ? JSON.stringify(patch[key])
-        : key === 'stateId' && resolveState ? this.localStateId(patch[key]) : patch[key]);
+        : key === 'stateId' && resolveState ? this.localStateId(patch.stateName ?? patch[key]) : patch[key]);
     }
     if (!fields.length) return;
     this.db.prepare(`UPDATE issues SET ${fields.join(', ')}, version = version + 1, updated_at = ?, hlc = ? WHERE id = ?`)
@@ -1653,7 +1671,7 @@ export class PurlinDb {
   private restoreIssueFields(issueId: string, before: Record<string, unknown>, hlc: string, resolveState = false): void {
     const fields = REVERT_FIELDS.map((column) => `${column} = ?`);
     const values = REVERT_FIELDS.map((column) => column === 'state_id' && resolveState
-      ? this.localStateId(before[column]) : before[column] ?? null);
+      ? this.localStateId(before.stateName ?? before[column]) : before[column] ?? null);
     this.db.prepare(`UPDATE issues SET ${fields.join(', ')}, version = version + 1, updated_at = ?, hlc = ? WHERE id = ?`)
       .run(...values, Date.now(), hlc, issueId);
   }
@@ -1743,6 +1761,23 @@ export class PurlinDb {
       FROM agent_activities WHERE kind = 'elicitation' AND status = 'open'
       ORDER BY created_at DESC, id DESC LIMIT ?`).all(AGENT_ACTIVITY_LIMIT) as AgentActivityRow[];
     return rows.map(mapAgentActivity);
+  }
+
+  /** A single elicitation with its answer and age, so an agent can judge staleness. */
+  getElicitation(id: string): (AgentActivity & { ageMs: number }) | null {
+    const columns = 'id,workspace_id,issue_id,agent_id,session_id,kind,body_md,status,created_at,resolved_at,response_md';
+    const row = this.db.prepare(`SELECT ${columns} FROM agent_activities WHERE id = ? AND kind = 'elicitation'`)
+      .get(id) as AgentActivityRow | undefined;
+    return row ? { ...mapAgentActivity(row), ageMs: Date.now() - (row.resolved_at ?? row.created_at) } : null;
+  }
+
+  /** Human answers addressed to this agent, newest first and bounded. */
+  listResolvedElicitations(agentId: string): Array<AgentActivity & { ageMs: number }> {
+    const columns = 'id,workspace_id,issue_id,agent_id,session_id,kind,body_md,status,created_at,resolved_at,response_md';
+    const rows = this.db.prepare(`SELECT ${columns} FROM agent_activities
+      WHERE kind = 'elicitation' AND status = 'resolved' AND agent_id = ?
+      ORDER BY resolved_at DESC, id DESC LIMIT ?`).all(agentId, AGENT_ACTIVITY_LIMIT) as AgentActivityRow[];
+    return rows.map((row) => ({ ...mapAgentActivity(row), ageMs: Date.now() - (row.resolved_at ?? row.created_at) }));
   }
 
   getPlan(issueId: string, agentId: string): AgentPlanStep[] {
@@ -2063,6 +2098,9 @@ export class PurlinDb {
   dispatch(command: Command): Result<Issue | Decision | Whiteboard | Doc | Comment | Claim | Handoff | Approval | Poll | Review | Meeting | Cycle | Digest | AgentActivity | AgentPlanStep[] | AgentMemory | GuidanceDoc | LoopRecipe | null> {
     const before = this.loadState();
     if (!before) return err({ code: 'NO_WORKSPACE', message: 'No workspace found' });
+    if (command.actor.type !== 'user' && isHumanOnlyCommand(command.type)) {
+      return err({ code: 'HUMAN_REQUIRED', message: 'Only a human can approve a write or change workspace rules' });
+    }
     if (command.type === 'issue.claim') {
       const held = this.db.prepare('SELECT agent_id, session_id, heartbeat_at FROM issue_claims WHERE issue_id = ?')
         .get(command.input.issueId) as { agent_id: string; session_id: string; heartbeat_at: number } | undefined;
@@ -2071,6 +2109,21 @@ export class PurlinDb {
         return err({
           code: 'CLAIM_ACTIVE',
           message: 'Another agent holds this issue. Wait for its heartbeat to expire or ask it to release the claim.',
+          field: 'issueId',
+        });
+      }
+    }
+    if (command.type === 'issue.heartbeat') {
+      const held = this.db.prepare('SELECT agent_id, session_id, heartbeat_at FROM issue_claims WHERE issue_id = ?')
+        .get(command.input.issueId) as { agent_id: string; session_id: string; heartbeat_at: number } | undefined;
+      const isSameSession = held?.agent_id === command.input.agentId && held?.session_id === command.input.sessionId;
+      if (!held || !isSameSession) {
+        const age = held ? Date.now() - held.heartbeat_at : null;
+        return err({
+          code: 'CLAIM_LOST',
+          message: held
+            ? `Claim is held by ${held.agent_id}; last heartbeat ${age}ms ago. Refresh your work context before continuing.`
+            : 'No claim exists on this issue. Claim it before sending a heartbeat.',
           field: 'issueId',
         });
       }

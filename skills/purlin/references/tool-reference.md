@@ -99,8 +99,10 @@ conflicts. Use when the user reports missing data.
 }
 ```
 
-Without `confirm`, returns `{ proposal: { ...fields, diff } }` and writes
-nothing. With `confirm: true`, creates and returns the issue with its identifier.
+Returns `{ proposal: { ...fields, diff } }` and writes nothing. Show the
+proposal to the human; the write happens only when a human approves it in the
+Decision queue or a Guide proposal card. An agent passing `confirm: true` gets
+`HUMAN_REQUIRED` — agents cannot confirm their own proposals.
 
 ### `update_issue` (propose)
 

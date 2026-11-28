@@ -120,3 +120,18 @@ export type Command =
   | (CommandBase & { type: 'guidance.save'; input: GuidanceSaveInput })
   | (CommandBase & { type: 'recipe.save'; input: RecipeSaveInput })
   | (CommandBase & { type: 'recipe.activate'; input: RecipeActivateInput });
+
+/**
+ * Decisions, approvals and standing rules are human-only. Enforced at the IPC
+ * seam and again in the DB command path — an agent must never approve its own
+ * write or change the rules it operates under.
+ */
+export const HUMAN_ONLY_COMMANDS = [
+  'approval.decide', 'approval.revert', 'review.decide',
+  'memory.decide', 'guidance.save', 'recipe.save', 'recipe.activate',
+  'agent.activity.resolve',
+] as const;
+
+export function isHumanOnlyCommand(type: string): boolean {
+  return (HUMAN_ONLY_COMMANDS as readonly string[]).includes(type);
+}
