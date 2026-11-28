@@ -70,6 +70,20 @@ corepack pnpm build
 corepack pnpm check:release
 ```
 
+### Install on Windows
+
+Download `release/Purlin Setup 0.1.0-alpha.1.exe` and run it. It installs a
+per-user app with an uninstaller — no admin rights or runtime install needed.
+The installer is **unsigned**, so Windows SmartScreen will ask you to confirm
+"More info → Run anyway". To install silently for testing:
+
+```powershell
+& "Purlin Setup 0.1.0-alpha.1.exe" /S /D=C:\Path\Without\Spaces
+```
+
+Set `PURLIN_WORKSPACE` to choose the workspace folder; otherwise the app uses
+its default local folder.
+
 First run shows a skippable checklist that derives from real records and explains
 the approval boundary, the local folder, and scoped tokens — see
 [onboarding](docs/ONBOARDING.md).
