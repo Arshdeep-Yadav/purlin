@@ -13,6 +13,15 @@ reviewers: run these before claiming a change is done.
 | Links | `node <temp>/check-links.mjs` | `All relative markdown links resolve.` | Relative doc links resolve | External links |
 | Packaged app | `corepack pnpm --filter @purlin/desktop dist` | `release/Purlin Setup <version>.exe` | NSIS installer builds | Installation on a clean machine |
 
+## Automation
+
+- `.github/workflows/ci.yml` runs lint, typecheck, test, build and release gates
+  on pushes and PRs to `main`.
+- `corepack pnpm hooks:install` points `core.hooksPath` at `scripts/hooks`, so
+  the same lint/typecheck/test gate runs before each local commit. No Husky or
+  lint-staged dependency: neither is available offline, and native git hooks
+  do the job. No formatter is installed, so formatting is not enforced.
+
 ## Known gaps
 
 - **No numeric coverage.** `@vitest/coverage-v8` is unavailable offline and no
@@ -23,7 +32,19 @@ reviewers: run these before claiming a change is done.
 - **No code signing.** No certificate is configured; installers are unsigned.
 - **No app CI workflow.** Gates are local commands, not a hosted run.
 - **Scheduler noise in full suite.** Under parallel load the main-process
-  scheduler can log `db busy`; rerun before treating it as a regression.
+  scheduler can log `db busy`; a full run once showed three failures that did
+  not reproduce. This is triaged as a known flake, not a fixed bug — a real
+  regression could still be dismissed as noise.
+- **Human authority is still caller-declared.** The IPC seam shape-checks the
+  actor and gates on `actor.type`, so a semi-trusted renderer could claim a user
+  actor. Story `alpha-hardening-6` (one write-validation authority) is open; see
+  `docs/team/agent-org/review-2026-11-28.md` and the architecture review.
+- **Replica state fallback.** `localStateId` resolves by id, then name, then
+  defaults to the first state; an unknown state name still moves an issue to
+  the wrong state without a conflict record.
+- **UI assertions are source contracts.** Approval surface and dev notices are
+  checked by source strings, not by rendered interaction. Do not quote the test
+  count as browser-level confidence.
 
 ## Order of operations
 

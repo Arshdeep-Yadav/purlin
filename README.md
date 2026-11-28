@@ -11,8 +11,10 @@ boards that present — kept in one folder on your disk. Coding agents work insi
 the same plan over MCP, but every write they propose waits for a human to approve
 it.
 
-**Alpha `v0.1.0-alpha.1`.** Built and verified; not publicly launched and not
-production-signed. [What's in the alpha →](docs/releases/ALPHA.md)
+**Alpha `v0.1.0-alpha.1`, shipped on `main`.** Windows installer included in
+`release/`; not publicly launched and not production-signed. Agents, team sync
+and AI are still in development and show an in-app notice.
+[What's in the alpha →](docs/releases/ALPHA.md)
 
 ---
 

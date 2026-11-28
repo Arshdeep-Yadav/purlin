@@ -7,6 +7,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "node scripts/check-boundaries.mjs",
+    "hooks:install": "node scripts/install-hooks.mjs",
     "typecheck": "corepack pnpm -r --if-present typecheck",
     "build": "corepack pnpm -r --if-present build",
     "dev": "corepack pnpm --filter @purlin/desktop dev",

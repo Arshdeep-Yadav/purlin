@@ -21,7 +21,7 @@ describe('silent-failure audit fixes', () => {
     expect(run.match(/failedDispatch\(before,/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
     expect(run.match(/stateRef\.current = outcome\.state/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
     expect(run).toMatch(/catch\s*\(\s*error[\s\S]*failedDispatch\(before, error\)/);
-    expect(run).toMatch(/notify\(outcome\.message\)/);
+    expect(run.match(/notify\(outcome\.message\)/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
     expect(fs.readFileSync(path.join(root, 'apps/desktop/src/renderer/dispatchOutcome.ts'), 'utf8')).toContain('export function failedDispatch');
   });
 

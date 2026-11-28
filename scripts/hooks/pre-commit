@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+# Dependency-free pre-commit gate. Install with: corepack pnpm hooks:install
+set -e
+echo "pre-commit: lint"
+corepack pnpm lint
+echo "pre-commit: typecheck"
+corepack pnpm typecheck
+echo "pre-commit: tests"
+corepack pnpm test
