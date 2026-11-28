@@ -10,6 +10,7 @@ import { PurlinDb } from '@purlin/db';
 import { createServer } from './server.js';
 import { createToken } from './auth.js';
 import { createHttpServer } from './http.js';
+import { seedIssue } from './seed-fixture.js';
 
 const cleanups: Array<() => void> = [];
 
@@ -39,7 +40,7 @@ describe('MCP 2026-07-28 server', () => {
     }
   });
 
-  it('reads the workspace and creates an issue only after confirmation', async () => {
+  it('proposes but never lets an agent confirm its own write', async () => {
     const { client, db } = await connected();
     const brief = await client.callTool({ name: 'workspace_brief', arguments: {} });
     expect(brief.isError).not.toBe(true);
@@ -49,8 +50,10 @@ describe('MCP 2026-07-28 server', () => {
     expect(db.listIssues()).toHaveLength(0);
 
     const confirmed = await client.callTool({ name: 'create_issue', arguments: { title: 'From agent', confirm: true } });
-    expect(confirmed.isError).not.toBe(true);
-    expect(db.listIssues()).toHaveLength(1);
+    expect(confirmed.isError).toBe(true);
+    expect((confirmed as unknown as { structuredContent: Record<string, unknown> }).structuredContent)
+      .toMatchObject({ code: 'HUMAN_REQUIRED' });
+    expect(db.listIssues()).toHaveLength(0);
   });
 
   it('lists projects without a placeholder projects field', async () => {
@@ -65,8 +68,7 @@ describe('MCP 2026-07-28 server', () => {
 
   it('logs decisions and appends attributed comments', async () => {
     const { client, db } = await connected();
-    const created = await client.callTool({ name: 'create_issue', arguments: { title: 'Evidence', confirm: true } });
-    expect(created.isError).not.toBe(true);
+    seedIssue(db, 'Evidence');
     const issue = db.listIssues()[0]!;
     const comment = await client.callTool({ name: 'add_comment', arguments: { id: issue.identifier, body: 'Tests: 12 pass' } });
     expect(comment.isError).not.toBe(true);
@@ -117,7 +119,7 @@ describe('MCP 2026-07-28 server', () => {
 
   it('claims atomically and produces a resumable handoff', async () => {
     const { client, db } = await connected();
-    await client.callTool({ name: 'create_issue', arguments: { title: 'Handoff target', confirm: true } });
+    seedIssue(db, 'Handoff target');
     const issue = db.listIssues()[0]!;
     const first = await client.callTool({ name: 'claim_issue', arguments: { id: issue.identifier } });
     expect(first.isError).not.toBe(true);
@@ -143,7 +145,7 @@ describe('MCP 2026-07-28 server', () => {
 
   it('queues agent status changes for human approval and applies them on approval', async () => {
     const { client, db } = await connected();
-    await client.callTool({ name: 'create_issue', arguments: { title: 'Needs a state change', confirm: true } });
+    seedIssue(db, 'Needs a state change');
     const issue = db.listIssues()[0]!;
     const target = db.getMeta()!.states.find((state) => state.id !== issue.stateId)!;
     const proposal = await client.callTool({
@@ -188,8 +190,7 @@ describe('triage intake tools', () => {
   it('lists only triaged issues that are not snoozed', async () => {
     const { client, db } = await connected();
     for (const [title, triage] of [['Incoming', true], ['Planned', false], ['Snoozed', true]] as const) {
-      const created = await client.callTool({ name: 'create_issue', arguments: { title, triage, confirm: true } });
-      expect(created.isError).not.toBe(true);
+      seedIssue(db, title, { triage });
     }
     const snoozed = db.listIssues().find((issue) => issue.title === 'Snoozed')!;
     db.dispatch({
@@ -206,7 +207,7 @@ describe('triage intake tools', () => {
 
   it('refuses triage decisions from an agent actor', async () => {
     const { client, db } = await connected();
-    await client.callTool({ name: 'create_issue', arguments: { title: 'Agent filed', triage: true, confirm: true } });
+    seedIssue(db, 'Agent filed', { triage: true });
     const issue = db.listIssues()[0]!;
     const denied = await client.callTool({ name: 'triage_issue', arguments: { id: issue.id, action: 'accept' } });
     expect(denied.isError).toBe(true);
@@ -216,7 +217,7 @@ describe('triage intake tools', () => {
 
   it('lets a human accept a triaged issue through MCP', async () => {
     const { client, db } = await connectedAsHuman();
-    await client.callTool({ name: 'create_issue', arguments: { title: 'Human triage', triage: true, confirm: true } });
+    seedIssue(db, 'Human triage', { triage: true });
     const issue = db.listIssues()[0]!;
     const accepted = await client.callTool({ name: 'triage_issue', arguments: { id: issue.id, action: 'accept' } });
     expect(accepted.isError).not.toBe(true);

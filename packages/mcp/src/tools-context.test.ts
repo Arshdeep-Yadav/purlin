@@ -7,6 +7,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/server';
 import type { Actor } from '@purlin/core';
 import { PurlinDb } from '@purlin/db';
 import { createServer } from './server.js';
+import { seedIssue } from './seed-fixture.js';
 
 const agent: Actor = { type: 'agent', id: 'codex', sessionId: 's1' };
 const cleanups: Array<() => void> = [];
@@ -66,7 +67,7 @@ describe('MCP session context', () => {
     });
 
     const client = await connect(db, agent);
-    await client.callTool({ name: 'create_issue', arguments: { title: 'Context issue', confirm: true } });
+    seedIssue(db, 'Context issue');
     const issue = db.listIssues()[0]!;
     await client.callTool({ name: 'claim_issue', arguments: { id: issue.identifier } });
     await client.callTool({ name: 'set_agent_plan', arguments: { id: issue.identifier, steps: ['Step one'] } });

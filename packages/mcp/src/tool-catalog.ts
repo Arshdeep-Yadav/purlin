@@ -101,7 +101,7 @@ export function permissionLines(): string[] {
   const categories: ToolCategory[] = ['read', 'issues', 'docs', 'boards', 'human', 'propose'];
   const lines = categories.map((category) => {
     const names = MCP_TOOLS.filter((tool) => tool.category === category).map((tool) => tool.name);
-    const suffix = category === 'propose' ? ' (requires write:issues; retry with confirm: true after human approval)' : '';
+    const suffix = category === 'propose' ? ' (requires write:issues; returns a proposal for human approval)' : '';
     return `${LABELS[category]}: ${names.join(', ')}${suffix}`;
   });
   lines.push('admin: not a real scope');

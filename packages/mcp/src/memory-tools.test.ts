@@ -8,6 +8,7 @@ import type { Actor } from '@purlin/core';
 import { PurlinDb } from '@purlin/db';
 import { createServer } from './server.js';
 import { permissionLines } from './tool-catalog.js';
+import { seedIssue } from './seed-fixture.js';
 
 const cleanups: Array<() => void> = [];
 
@@ -41,7 +42,7 @@ describe('workspace memory MCP tools', () => {
 
   it('proposes memory without writing an issue or a decision', async () => {
     const { client, db } = await connected();
-    await client.callTool({ name: 'create_issue', arguments: { title: 'Retries', confirm: true } });
+    seedIssue(db, 'Retries');
     const issue = db.listIssues()[0]!;
 
     const proposed = await client.callTool({

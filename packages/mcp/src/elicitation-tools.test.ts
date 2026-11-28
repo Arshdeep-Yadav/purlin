@@ -7,6 +7,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/server';
 import type { Actor } from '@purlin/core';
 import { PurlinDb } from '@purlin/db';
 import { createServer } from './server.js';
+import { seedIssue } from './seed-fixture.js';
 
 const agent: Actor = { type: 'agent', id: 'codex', sessionId: 's1' };
 const human: Actor = { type: 'user', id: 'local' };
@@ -30,7 +31,7 @@ async function workspace() {
 
 async function pendingElicitation(db: PurlinDb): Promise<string> {
   const client = await connect(db, agent);
-  await client.callTool({ name: 'create_issue', arguments: { title: 'Needs an answer', confirm: true } });
+  seedIssue(db, 'Needs an answer');
   const issue = db.listIssues()[0]!;
   const logged = await client.callTool({
     name: 'log_agent_activity',
