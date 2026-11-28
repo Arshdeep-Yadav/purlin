@@ -64,7 +64,7 @@ $env:PURLIN_WORKSPACE = "$env:TEMP\purlin-dev"
 Verify a checkout with:
 
 ```sh
-corepack pnpm test         # 516 tests / 73 files
+corepack pnpm test         # 518 tests / 73 files
 corepack pnpm typecheck
 corepack pnpm build
 corepack pnpm check:release

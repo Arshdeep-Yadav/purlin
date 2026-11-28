@@ -123,7 +123,7 @@ and the pure dispatch outcome. Full suite: 514 passed / 72 files.
 ```
 corepack pnpm build
 corepack pnpm typecheck
-corepack pnpm test          # 516 passed (73 files) after approval-surface work
+corepack pnpm test          # 518 passed (73 files) after executable PR gates
 corepack pnpm check:release
 node <temp>/check-links.mjs
 ```

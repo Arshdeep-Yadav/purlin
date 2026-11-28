@@ -28,8 +28,8 @@ RED/GREEN evidence lives in [`TDD-EVIDENCE.md`](TDD-EVIDENCE.md).
 | Silent-failure audit fixes | ✅ | Digest sync, `run()` rollback, settled meta fetch, DB reopen |
 | Code signing | ❌ | Needs a real certificate |
 
-**Verification:** `corepack pnpm build`, `typecheck`, `test` (516 passed / 73
-files), `check:release`, and markdown link check all green.
+**Verification:** `corepack pnpm build`, `typecheck`, `test` (518 passed / 73
+files), `lint`, `check:release`, and markdown link check all green.
 
 **AI + UI pass:** proposal-gated A2UI actions, field-level diffs, trust tiers,
 chat-state fixes, error propagation, and restrained app-shell motion (toast,
