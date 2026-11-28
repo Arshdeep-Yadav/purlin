@@ -2,7 +2,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { PurlinDb } from '@purlin/db';
-import { createToken, type Scope } from './auth.js';
+import { createToken, SCOPES, type Scope } from './auth.js';
 import { permissionLines } from './tool-catalog.js';
 import { createHttpServer } from './http.js';
 import { serveStdioWorkspace } from './stdio.js';
@@ -29,7 +29,12 @@ const db = new PurlinDb(path.join(workspace, 'purlin.db'));
 
 if (command === 'token') {
   const name = flag('name', 'agent') ?? 'agent';
-  const scopes = (flag('scopes', 'read,write:issues,write:docs') ?? '').split(',') as Scope[];
+  const scopes = (flag('scopes', 'read,write:issues,write:docs') ?? '').split(',').filter(Boolean) as Scope[];
+  const unknown = scopes.filter((scope) => !(SCOPES as readonly string[]).includes(scope));
+  if (unknown.length) {
+    console.error(`Unknown scope: ${unknown.join(', ')}. Expected one of ${SCOPES.join(', ')}`);
+    process.exit(2);
+  }
   const token = createToken(db, name, scopes);
   console.log(token);
   db.close();

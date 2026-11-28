@@ -31,5 +31,5 @@ Close the gaps the agent-harness org review, production audit and DevRel review 
 | alpha-hardening-2 | Make the trust boundary visible where the decision happens | review |
 | alpha-hardening-3 | Make PR gates executable | review |
 | alpha-hardening-4 | Add one packaged-build smoke path | todo |
-| alpha-hardening-5 | Give MCP tokens a lifetime and validate scopes at mint | todo |
+| alpha-hardening-5 | Give MCP tokens a lifetime and validate scopes at mint | review |
 | alpha-hardening-6 | One write-validation authority with explicit trust tiers | todo |
