@@ -1,0 +1,80 @@
+{
+  "$schema": "https://purlin.dev/schema/config-v1.json",
+  "workspace": {
+    "path": "./purlin-workspace",
+    "name": "My workspace",
+    "idMode": "sequential",
+    "localOnly": true
+  },
+  "ai": {
+    "defaultProvider": "ollama",
+    "cloudAllowed": false,
+    "minOllamaVersion": "0.40.0",
+    "capabilityCheck": true,
+    "providers": {
+      "ollama": {
+        "kind": "openai-compatible",
+        "baseUrl": "http://127.0.0.1:11434/v1",
+        "model": "qwen2.5-coder:7b",
+        "embedModel": "nomic-embed-text",
+        "apiKeyEnv": null
+      },
+      "lmstudio": {
+        "kind": "openai-compatible",
+        "baseUrl": "http://127.0.0.1:1234/v1",
+        "model": "local-model",
+        "apiKeyEnv": null
+      },
+      "openai": {
+        "kind": "openai-compatible",
+        "baseUrl": "https://api.openai.com/v1",
+        "model": "gpt-5.1-mini",
+        "apiKeyEnv": "PURLIN_OPENAI_KEY",
+        "consent": "explicit",
+        "egressBadge": true
+      }
+    },
+    "retentionDays": 30
+  },
+  "hub": {
+    "enabled": false,
+    "bind": "127.0.0.1",
+    "port": 7420,
+    "tls": "self-signed",
+    "maxClients": 10,
+    "pairing": {
+      "mode": "tls-spki-one-time-code",
+      "codeTtlSeconds": 120,
+      "maxAttempts": 3,
+      "lockoutSeconds": 60,
+      "pakeLibrary": null,
+      "note": "RFC 9383 SPAKE2+ pairing is planned. @cipherman/pake-js is rejected (ADR-019)."
+    },
+    "note": "Local mode: client and hub on this machine over loopback. No mDNS/UDP discovery."
+  },
+  "mcp": {
+    "protocolVersion": "2026-07-28",
+    "sdk": "v2",
+    "stdio": { "enabled": true },
+    "http": {
+      "enabled": false,
+      "port": 7421,
+      "bind": "127.0.0.1",
+      "requireOriginCheck": true,
+      "readOnlyPath": "/mcp/readonly",
+      "writePath": "/mcp"
+    },
+    "servers": {
+      "cairn": {
+        "command": "cairn",
+        "args": ["mcp", "--vault", ".cairn", "--project", "purlin", "--agent", "purlin"],
+        "timeoutMs": 2000,
+        "optional": true
+      }
+    }
+  },
+  "telemetry": {
+    "enabled": false,
+    "crashReports": false
+  }
+}

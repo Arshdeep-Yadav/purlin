@@ -1,0 +1,48 @@
+# ─── secrets ─────────────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+.cairn/
+
+# ─── data (never commit a real workspace) ────────────────────────────────
+*.db
+*.db-wal
+*.db-shm
+*.purlin
+purlin-workspace/
+backups/
+attachments/
+logs/
+exports/
+
+# ─── node / build ────────────────────────────────────────────────────────
+node_modules/
+.pnpm-store/
+dist/
+dist-electron/
+out/
+build/
+release/
+coverage/
+*.tsbuildinfo
+
+# ─── vendored project with its own history ──────────────────────────────
+cairn/
+
+# ─── tooling ─────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.log
+.turbo/
+.playwright/
+test-results/
+blob-report/

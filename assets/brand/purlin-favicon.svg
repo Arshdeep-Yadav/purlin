@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+  <rect width="32" height="32" rx="7" fill="#1C1916"/>
+  <g transform="translate(4 4) scale(1)">
+    <path fill-rule="evenodd" fill="#F2EDE4" d="M6 21V3h8.5l4.5 4.5v6.5H9V21H6Z M9 6h7v6.5H9V6Z"/>
+  </g>
+</svg>

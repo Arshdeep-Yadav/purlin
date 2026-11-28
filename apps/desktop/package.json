@@ -1,0 +1,39 @@
+{
+  "name": "@purlin/desktop",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "type": "module",
+  "description": "Local-first product workspace",
+  "author": "Purlin contributors",
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "dist": "electron-builder --config electron-builder.yml",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@a2ui/react": "0.16.1",
+    "@a2ui/web_core": "0.16.1",
+    "@excalidraw/excalidraw": "0.18.1",
+    "@purlin/ai": "workspace:*",
+    "@purlin/core": "workspace:*",
+    "@purlin/db": "workspace:*",
+    "@purlin/sync": "workspace:*",
+    "pdf-lib": "1.17.1",
+    "pptxgenjs": "4.0.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "@vitejs/plugin-react": "5.1.1",
+    "electron": "45.5.0",
+    "electron-builder": "^26.0.0",
+    "electron-vite": "6.0.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "3.2.4"
+  }
+}
