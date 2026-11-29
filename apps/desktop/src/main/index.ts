@@ -102,6 +102,11 @@ function createDeckWindow(boardId: string): void {
 
 /** Resolved in Main so the packaged app and dev both show the brand mark. */
 function appIconPath(): string {
+  if (process.platform === 'win32') {
+    return app.isPackaged
+      ? path.join(process.resourcesPath, 'app-icon.ico')
+      : path.join(__dirname, '../../build/app-icon.ico');
+  }
   return app.isPackaged
     ? path.join(process.resourcesPath, 'app-icon.png')
     : path.join(__dirname, '../../build/app-icon.png');

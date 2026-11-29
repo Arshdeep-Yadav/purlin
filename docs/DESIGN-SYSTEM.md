@@ -52,6 +52,11 @@ Empty stage: monochrome mark, "Nothing here yet" (24/30), one plain sentence,
 and a real `C` button that focuses the capture input — the help affordance and
 the recovery action are the same control.
 
+Windows uses a real six-size `.ico` (16–256px) rendered from the same SVG in
+separate short-lived Electron processes; BrowserWindow resolves the `.ico` on
+win32 and the PNG elsewhere. Renderer URLs are relative (`./icon.png`) so they
+resolve under `file://` in the packaged app.
+
 The app icon is the fixed warm-dark tile with the off-white mark, exported from
 `assets/brand/purlin-app-icon.svg` to `apps/desktop/build/app-icon.png` and shown
 in the topbar, windows, tab and installer. The mark never takes the accent.

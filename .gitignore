@@ -30,6 +30,7 @@ build/
 !apps/desktop/build/
 apps/desktop/build/*
 !apps/desktop/build/app-icon.png
+!apps/desktop/build/app-icon.ico
 release/
 coverage/
 *.tsbuildinfo
