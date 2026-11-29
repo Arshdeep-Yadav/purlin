@@ -8,7 +8,7 @@ const read = (relative: string) => fs.readFileSync(path.join(root, relative), 'u
 describe('brand identity in the app', () => {
   it('ships a real rendered icon in the package', () => {
     expect(fs.existsSync(path.join(root, 'apps/desktop/build/app-icon.png'))).toBe(true);
-    expect(fs.existsSync(path.join(root, 'apps/desktop/public/icon.png'))).toBe(true);
+    expect(fs.existsSync(path.join(root, 'apps/desktop/src/renderer/public/icon.png'))).toBe(true);
     const builder = read('apps/desktop/electron-builder.yml');
     expect(builder).toContain('icon: build/app-icon.png');
     expect(builder).toContain('extraResources:');
