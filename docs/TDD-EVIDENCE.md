@@ -164,6 +164,17 @@ global keyboard focus ring, press feedback on secondary buttons, a hairline
 under page headers, consistent h2 rhythm and the real mark in the topbar. Full
 suite: 556 passed / 84 files.
 
+## CI pipeline fix (2026-11-30)
+
+RED: reproducing the workflow's command order from a clean state failed —
+`typecheck` ran before `build`, so `@purlin/core` and other workspace types were
+missing; a fresh checkout would fail CI. GREEN: `ci.yml` now builds first, then
+typechecks, lints, tests and runs release gates; a clean-state replay of the
+full sequence passes. The root Vitest config excludes the vendored `cairn/`
+tree, whose tests depend on a separate build and are absent from CI. A tag or
+manual dispatch packages the Windows installer and uploads it as an artifact.
+Full suite: 521 passed / 81 files.
+
 ## Coverage and known gaps
 
 - Vitest was run without a coverage provider; the project has no `test:coverage`
@@ -181,7 +192,7 @@ suite: 556 passed / 84 files.
 ```
 corepack pnpm build
 corepack pnpm typecheck
-corepack pnpm test          # 556 passed (84 files) after brand icon and UI polish
+corepack pnpm test          # 521 passed (81 files) after CI pipeline fix
 corepack pnpm check:release
 node <temp>/check-links.mjs
 ```

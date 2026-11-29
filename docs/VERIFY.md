@@ -15,8 +15,16 @@ reviewers: run these before claiming a change is done.
 
 ## Automation
 
-- `.github/workflows/ci.yml` runs lint, typecheck, test, build and release gates
-  on pushes and PRs to `main`.
+- `.github/workflows/ci.yml` runs on pushes, PRs, tags `v*` and manual dispatch.
+  The `gates` job installs with `--frozen-lockfile`, then runs **build →
+  typecheck → lint → test → release**. Build must come first: workspace packages
+  publish types into `dist/`, so a clean checkout without `dist/` fails
+  typecheck (this was reproduced and fixed).
+- The `package` job runs only on tags or manual dispatch. It builds the Windows
+  NSIS installer and uploads it plus its blockmap as the
+  `purlin-windows-alpha` artifact.
+- `vitest.config.ts` excludes the vendored `cairn/` tree (absent from CI
+  checkouts), so local and CI test discovery match: 521 tests / 81 files.
 - `corepack pnpm hooks:install` points `core.hooksPath` at `scripts/hooks`, so
   the same lint/typecheck/test gate runs before each local commit. No Husky or
   lint-staged dependency: neither is available offline, and native git hooks
