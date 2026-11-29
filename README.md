@@ -66,7 +66,7 @@ $env:PURLIN_WORKSPACE = "$env:TEMP\purlin-dev"
 Verify a checkout with:
 
 ```sh
-corepack pnpm test         # 539 tests / 79 files
+corepack pnpm test         # 549 tests / 82 files
 corepack pnpm typecheck
 corepack pnpm build
 corepack pnpm check:release
@@ -118,6 +118,14 @@ transcription endpoint. Credentials stay in the OS keychain, every call runs in
 Main, and a cloud call shows the egress badge. Meetings gain structured notes,
 Whisper Flow dictation import, local transcription and buttons to send notes or
 create a GitHub issue — all human-triggered. See [integrations](docs/INTEGRATIONS.md).
+
+### Chat (end-to-end encrypted)
+The **Chat** view sends 1:1 messages and broadcasts through the hub as
+ciphertext only. Each device has an X25519 key pair with a private key sealed in
+the OS keychain; you compare short fingerprints out of band before trusting a
+device. Messages use per-message ephemeral keys and AES-256-GCM; broadcasts
+wrap one room key per verified recipient. See [E2EE chat](docs/E2EE-CHAT.md) for
+the guarantees and the limits — it is not the Signal protocol.
 
 ### Work with a team (optional)
 A headless hub at an explicit URL relays ops with one-time pairing codes and

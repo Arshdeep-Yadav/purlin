@@ -10,6 +10,11 @@ import {
   buildChatPayload, createGithubIssue, postChat, sendMail, transcribeAudio, validateIntegration,
   type IntegrationConfig, type IntegrationKind,
 } from './integrations.js';
+import {
+  decryptBroadcast, decryptDirect, encryptBroadcast, encryptDirect,
+  fingerprint as keyFingerprint, generateIdentityKey,
+} from './chatCrypto.js';
+import { listChatKeys, publishChatKey, pullChat, sendChat } from './chat.js';
 import { runSync, toLastError } from './sync.js';
 import { startScheduler } from './scheduler.js';
 import {
@@ -27,6 +32,7 @@ import {
   type Slide,
   type AgentStatusInput, type HubDevice, type PairResult, type Profile, type SignupInput, type SyncConfig, type SyncStatus,
   type IntegrationResult, type IntegrationView,
+  type ChatDevice, type ChatIdentity, type ChatMessage, type ChatState,
 } from '../shared';
 
 let db: PurlinDb | null = null;
@@ -321,6 +327,78 @@ async function readIntegrationKey(kind: IntegrationKind): Promise<string> {
   return value.result;
 }
 
+function readEncryptedSetting(key: string): string {
+  const cipher = db?.getSetting(key);
+  if (!cipher) return '';
+  assertSecretStore();
+  return safeStorage.decryptString(Buffer.from(cipher, 'base64'));
+}
+
+function chatVerified(): string[] {
+  try { return JSON.parse(db?.getSetting('chat.verified') ?? '[]') as string[]; }
+  catch { return []; }
+}
+
+function chatMessages(): ChatMessage[] {
+  try { return JSON.parse(db?.getSetting('chat.messages') ?? '[]') as ChatMessage[]; }
+  catch { return []; }
+}
+
+function writeChatMessages(messages: ChatMessage[]): void {
+  db?.setSetting('chat.messages', JSON.stringify(messages.slice(-200)));
+}
+
+async function chatIdentity(): Promise<ChatIdentity> {
+  let publicKey = db?.getSetting('chat.publicKey') ?? '';
+  if (!publicKey || !db?.getSetting('chat.privateKey')) {
+    assertSecretStore();
+    const generated = generateIdentityKey();
+    db?.setSetting('chat.privateKey', safeStorage.encryptString(generated.privateKey).toString('base64'));
+    db?.setSetting('chat.publicKey', generated.publicKey);
+    publicKey = generated.publicKey;
+  }
+  return {
+    deviceId: db?.getSetting('hub.deviceId') ?? 'local',
+    publicKey,
+    fingerprint: keyFingerprint(publicKey),
+    verified: chatVerified(),
+  };
+}
+
+async function chatState(): Promise<ChatState> {
+  const identity = await chatIdentity();
+  const devices: ChatDevice[] = [];
+  const config = syncConfig();
+  if (config.url && config.token) {
+    try {
+      const keys = await listChatKeys(fetch, config.url, config.token);
+      for (const entry of keys) {
+        devices.push({
+          ...entry,
+          fingerprint: keyFingerprint(entry.publicKey),
+          verified: identity.verified.includes(entry.id),
+          self: entry.id === identity.deviceId,
+        });
+      }
+    } catch { /* offline: show locally cached messages only */ }
+  }
+  return { identity, devices, messages: chatMessages() };
+}
+
+function decryptIncoming(raw: string, privateKey: string, devices: ChatDevice[], myId: string): string | null {
+  try {
+    const envelope = JSON.parse(raw) as {
+      kind: 'direct' | 'broadcast';
+      cipher: unknown;
+      senderPublic: string;
+    };
+    const sender = devices.find((device) => device.publicKey === envelope.senderPublic);
+    if (!sender || sender.self) return null;
+    if (envelope.kind === 'direct') return decryptDirect(envelope.cipher as never, privateKey);
+    return decryptBroadcast(envelope.cipher as never, privateKey, myId, envelope.senderPublic);
+  } catch { return null; }
+}
+
 function emitEgress(active: boolean): void {
   for (const window of BrowserWindow.getAllWindows()) window.webContents.send('egress', active);
 }
@@ -567,6 +645,7 @@ function registerIpc(): void {
     const result = await pairWithHub(fetch, config.url, String(code ?? '').trim(), identity);
     if (!result.ok) return result;
     saveSyncConfig({ ...config, token: result.value.token, enabled: true });
+    db?.setSetting('hub.deviceId', result.value.deviceId);
     db?.setSetting('hub.lastError', '');
     return result;
   });
@@ -648,6 +727,75 @@ function registerIpc(): void {
         ? { ok: true, message: result.text }
         : { ok: false, message: `Transcription failed (${result.status ?? 'no text returned'})` };
     });
+  });
+
+  handle('chat:identity', async (): Promise<ChatIdentity> => chatIdentity());
+  handle('chat:refresh', async (): Promise<ChatState> => {
+    const config = syncConfig();
+    const identity = await chatIdentity();
+    if (!config.url || !config.token) return chatState();
+    await publishChatKey(fetch, config.url, config.token, identity.publicKey).catch(() => false);
+    const keys = await listChatKeys(fetch, config.url, config.token).catch(() => []);
+    const devices: ChatDevice[] = keys.map((entry) => ({
+      ...entry,
+      fingerprint: keyFingerprint(entry.publicKey),
+      verified: identity.verified.includes(entry.id),
+      self: entry.id === identity.deviceId,
+    }));
+    const privateKey = readEncryptedSetting('chat.privateKey');
+    const since = Number(db?.getSetting('chat.lastSeq') ?? 0);
+    const remote = await pullChat(fetch, config.url, config.token, since).catch(() => []);
+    const messages = chatMessages();
+    const known = new Set(messages.map((message) => message.id));
+    for (const row of remote) {
+      if (known.has(row.id)) continue;
+      const text = decryptIncoming(row.payload, privateKey, devices, identity.deviceId);
+      if (text) messages.push({ id: row.id, from: row.from, to: row.to, text, at: row.at, direction: 'in' });
+      known.add(row.id);
+    }
+    writeChatMessages(messages);
+    const last = remote.reduce((max, row) => Math.max(max, row.id), since);
+    db?.setSetting('chat.lastSeq', String(last));
+    return chatState();
+  });
+  handle('chat:send', async (_event, to: string, text: string): Promise<ChatState> => {
+    const config = syncConfig();
+    if (!config.url || !config.token) throw new Error('Connect a hub in Settings before chatting');
+    const trimmed = String(text ?? '').slice(0, 4000);
+    if (!trimmed) throw new Error('Write a message first');
+    const identity = await chatIdentity();
+    const privateKey = readEncryptedSetting('chat.privateKey');
+    const keys = await listChatKeys(fetch, config.url, config.token);
+    const devices = keys.map((entry) => ({ ...entry, fingerprint: keyFingerprint(entry.publicKey), verified: identity.verified.includes(entry.id), self: entry.id === identity.deviceId }));
+    const senderPublic = identity.publicKey;
+    let payload: string;
+    let recipient = String(to ?? '');
+    if (recipient === 'broadcast') {
+      const verified = devices.filter((device) => device.verified && !device.self);
+      if (!verified.length) throw new Error('Verify at least one device before broadcasting');
+      const wrapped = encryptBroadcast(trimmed, Object.fromEntries(verified.map((device) => [device.id, device.publicKey])), privateKey);
+      payload = JSON.stringify({ kind: 'broadcast', cipher: wrapped, senderPublic });
+    } else {
+      const target = devices.find((device) => device.id === recipient);
+      if (!target) throw new Error('Device not found in hub directory');
+      if (!target.verified) throw new Error('Verify this device fingerprint before sending');
+      payload = JSON.stringify({ kind: 'direct', cipher: encryptDirect(trimmed, target.publicKey), senderPublic });
+    }
+    const id = await sendChat(fetch, config.url, config.token, recipient, payload);
+    const messages = chatMessages();
+    messages.push({ id, from: identity.deviceId, to: recipient, text: trimmed, at: Date.now(), direction: 'out' });
+    writeChatMessages(messages);
+    return chatState();
+  });
+  handle('chat:verify', async (_event, deviceId: string): Promise<ChatState> => {
+    const id = String(deviceId ?? '');
+    if (!id || id === (await chatIdentity()).deviceId) throw new Error('Invalid device');
+    const verified = chatVerified();
+    if (!verified.includes(id)) {
+      verified.push(id);
+      db?.setSetting('chat.verified', JSON.stringify(verified));
+    }
+    return chatState();
   });
 
   handle('ai:status', () => aiStatus());

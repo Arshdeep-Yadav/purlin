@@ -60,6 +60,29 @@ export function createHubServer(store: HubStore, options: HubServerOptions = {})
       if (url.pathname === '/v1/devices' && req.method === 'GET') {
         return json(res, 200, { devices: store.listDevices() });
       }
+      if (url.pathname === '/v1/keys' && req.method === 'GET') {
+        return json(res, 200, { devices: store.listKeys() });
+      }
+      if (url.pathname === '/v1/keys' && req.method === 'POST') {
+        const body = await readJson(req);
+        const key = String(body.publicKey ?? '');
+        if (!key || key.length > 2048) return json(res, 400, { error: 'invalid_public_key' });
+        return json(res, 200, { ok: store.publishKey(device.id, key) });
+      }
+      if (url.pathname === '/v1/chat/send' && req.method === 'POST') {
+        const body = await readJson(req);
+        const to = String(body.to ?? '');
+        const payload = String(body.payload ?? '');
+        if (!/^[a-f0-9]{24}$|^broadcast$/.test(to) || !payload || payload.length > 512_000) {
+          return json(res, 400, { error: 'invalid_message' });
+        }
+        const id = store.postChat(device.id, to, payload);
+        return json(res, 201, { id });
+      }
+      if (url.pathname === '/v1/chat/pull' && req.method === 'GET') {
+        const since = Number(url.searchParams.get('since') ?? 0);
+        return json(res, 200, { messages: store.pullChat(device.id, Number.isFinite(since) ? since : 0) });
+      }
       if (url.pathname === '/v1/audit' && req.method === 'GET') {
         return json(res, 200, { events: store.auditLog() });
       }

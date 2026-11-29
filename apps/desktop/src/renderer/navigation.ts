@@ -1,7 +1,7 @@
 import type { GuideDestination } from './guide';
 
 /** Small interface: callers only see this state shape and five actions. */
-export type View = GuideDestination | 'assistant' | 'profile' | 'inbox' | 'cycles' | 'triage' | 'memory' | 'changes';
+export type View = GuideDestination | 'assistant' | 'profile' | 'inbox' | 'cycles' | 'triage' | 'memory' | 'changes' | 'chat';
 
 export interface NavigationState {
   view: View;

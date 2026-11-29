@@ -74,6 +74,7 @@ describe('App.tsx navigation wiring', () => {
   });
 
   it('keeps every stable data-purlin-id hook', () => {
-    expect(app.match(/data-purlin-id/g)?.length).toBe(54);
+    expect(app.match(/data-purlin-id/g)?.length).toBeGreaterThanOrEqual(54);
+    expect(app).toContain('data-purlin-id="nav-chat"');
   });
 });

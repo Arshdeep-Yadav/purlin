@@ -22,6 +22,7 @@ import { ACTIVITY_LABELS, handoffToPrompt, heartbeatAgeLabel, visibleActivities,
 import { failedDispatch } from './dispatchOutcome.js';
 import { patchDiff } from './approvalDiff.js';
 import { DevNotice } from './DevNotice.js';
+import { ChatView } from './ChatView.js';
 import { AssistantView } from './AssistantView';
 import { AudienceView, BoardEditor } from './Board';
 import { AiPanel } from './AiPanel';
@@ -637,6 +638,10 @@ export default function App() {
             <svg width="16" height="16" aria-hidden="true"><use href="./icons/feature-icons.svg#fi-e" /></svg>
             Agents <span className="count">{presence.length}</span>
           </button>
+          <button data-purlin-id="nav-chat" aria-current={view === 'chat' ? 'page' : undefined} className={view === 'chat' ? 'nav active' : 'nav'} onClick={() => dispatch({ type: 'navigate', view: 'chat' })}>
+            <svg width="16" height="16" aria-hidden="true"><use href="./icons/feature-icons.svg#fi-c" /></svg>
+            Chat
+          </button>
           <ChangesNavButton active={view === CHANGES_VIEW} onNavigate={() => dispatch({ type: 'navigate', view: CHANGES_VIEW })} />
           <button data-purlin-id="nav-assistant" aria-current={view === 'assistant' ? 'page' : undefined} className={view === 'assistant' ? 'nav active' : 'nav'} onClick={() => dispatch({ type: 'navigate', view: 'assistant' })}>
             <svg width="16" height="16" aria-hidden="true"><use href="./icons/feature-icons.svg#fi-9" /></svg>
@@ -1091,6 +1096,7 @@ export default function App() {
           {view === 'profile' && <ProfileView />}
 
           {view === 'settings' && <SettingsView onEgress={setEgress} />}
+          {view === 'chat' && <ChatView />}
         </main>
 
         {selected && !activeBoard && (

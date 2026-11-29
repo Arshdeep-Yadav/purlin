@@ -122,6 +122,12 @@ button:hover { border-color: var(--border-strong); }
 .meeting-dictation, .meeting-transcribe, .meeting-share { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 10px; }
 .meeting-dictation label, .meeting-transcribe label, .meeting-share label { flex: 1 1 220px; }
 .meeting-dictation textarea { min-height: 56px; }
+.chat-device { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--border-subtle); padding-block: 8px; }
+.chat-log { display: grid; gap: 6px; margin-block: 10px; max-height: 320px; overflow: auto; }
+.chat-row { display: flex; gap: 8px; align-items: baseline; font-size: 12px; }
+.chat-row.out .muted { margin-inline-start: auto; }
+.chat-compose { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.chat-compose .field { flex: 1 1 180px; margin-top: 0; }
 .triage-row { align-items: flex-start; }
 .triage-target { margin-top: 8px; }
 .triage-target select { height: 28px; max-width: 340px; border: 1px solid var(--border-control); border-radius: var(--r-xs); background: var(--bg-raised); color: var(--text-primary); font-size: 12px; }

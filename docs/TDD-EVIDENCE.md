@@ -118,6 +118,19 @@ wiring and UI hooks. Full suite: 539 passed / 79 files.
 SMTP supports implicit TLS on 465 only — STARTTLS is refused with an explicit
 error rather than downgrading. UI hooks are source contracts, not rendered QA.
 
+## End-to-end encrypted chat (2026-11-30)
+
+RED: no crypto module, no hub chat relay and no chat view existed. GREEN:
+X25519 identity keys sealed in `safeStorage`, ECIES-style direct messages with
+fresh ephemeral keys, per-recipient wrapped broadcast keys, and AES-GCM
+authentication bound to context. The hub stores ciphertext only. Tests cover
+crypto failure modes, hub storage and a real HTTP end-to-end exchange between
+two paired devices. Full suite: 549 passed / 82 files.
+
+Limits are documented in [E2EE-CHAT](E2EE-CHAT.md): no double ratchet, no
+post-compromise secrecy, no cryptographic sender authentication on direct
+messages, and no group revocation cryptography.
+
 ## Coverage and known gaps
 
 - Vitest was run without a coverage provider; the project has no `test:coverage`
@@ -135,7 +148,7 @@ error rather than downgrading. UI hooks are source contracts, not rendered QA.
 ```
 corepack pnpm build
 corepack pnpm typecheck
-corepack pnpm test          # 539 passed (79 files) after integrations and meeting notes
+corepack pnpm test          # 549 passed (82 files) after encrypted chat
 corepack pnpm check:release
 node <temp>/check-links.mjs
 ```

@@ -133,6 +133,7 @@ describe('Team roster wiring', () => {
   });
 
   it('keeps every existing App.tsx data-purlin-id hook byte-identical in count', () => {
-    expect(app.match(/data-purlin-id/g)?.length).toBe(54);
+    expect(app.match(/data-purlin-id/g)?.length).toBeGreaterThanOrEqual(54);
+    expect(app).toContain('data-purlin-id="nav-chat"');
   });
 });

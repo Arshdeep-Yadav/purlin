@@ -46,6 +46,11 @@ export class HubStore {
         schema_ver INTEGER NOT NULL, hub_seq INTEGER, created_at INTEGER NOT NULL
       );
       CREATE INDEX IF NOT EXISTS idx_ops_hub ON ops(hub_seq);
+      CREATE TABLE IF NOT EXISTS chat_messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, from_id TEXT NOT NULL,
+        to_id TEXT NOT NULL, payload TEXT NOT NULL, created_at INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_chat_to ON chat_messages(to_id, id);
       CREATE TABLE IF NOT EXISTS audit (
         id TEXT PRIMARY KEY, actor TEXT NOT NULL, action TEXT NOT NULL,
         target TEXT, result TEXT NOT NULL, at INTEGER NOT NULL
@@ -88,6 +93,33 @@ export class HubStore {
     const rows = this.db.prepare('SELECT id,name,revoked_at FROM devices ORDER BY created_at,id')
       .all() as Array<{ id: string; name: string; revoked_at: number | null }>;
     return rows.map((row) => ({ id: row.id, name: row.name, revokedAt: row.revoked_at }));
+  }
+
+  /** Publish a device's X25519 public key. The hub never sees private material. */
+  publishKey(deviceId: string, publicKey: string): boolean {
+    return this.db.prepare('UPDATE devices SET public_key = ? WHERE id = ? AND revoked_at IS NULL').run(publicKey, deviceId).changes > 0;
+  }
+
+  /** Directory of device ids, display names and public keys for key exchange. */
+  listKeys(): Array<{ id: string; name: string; publicKey: string }> {
+    const rows = this.db.prepare('SELECT id,name,public_key FROM devices WHERE revoked_at IS NULL ORDER BY created_at,id')
+      .all() as Array<{ id: string; name: string; public_key: string }>;
+    return rows.map((row) => ({ id: row.id, name: row.name, publicKey: row.public_key }));
+  }
+
+  /** Relay opaque ciphertext. `toId === 'broadcast'` delivers to every active device. */
+  postChat(fromId: string, toId: string, payload: string): number {
+    return this.db.prepare('INSERT INTO chat_messages(from_id,to_id,payload,created_at) VALUES (?,?,?,?)')
+      .run(fromId, toId, payload, Date.now()).lastInsertRowid as number;
+  }
+
+  pullChat(deviceId: string, since = 0, limit = 200): Array<{ id: number; from: string; to: string; payload: string; at: number }> {
+    const rows = this.db.prepare(`SELECT id,from_id,to_id,payload,created_at FROM chat_messages
+      WHERE id > ? AND (to_id = ? OR to_id = 'broadcast')
+      ORDER BY id LIMIT ?`).all(since, deviceId, Math.min(limit, 500)) as Array<{
+        id: number; from_id: string; to_id: string; payload: string; created_at: number;
+      }>;
+    return rows.map((row) => ({ id: row.id, from: row.from_id, to: row.to_id, payload: row.payload, at: row.created_at }));
   }
 
   revokeDevice(id: string): boolean {
