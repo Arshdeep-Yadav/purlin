@@ -4,7 +4,7 @@ export type ChannelMap = Readonly<Record<string, string>>;
 
 /**
  * The single declarative source of truth for method name -> IPC channel.
- * `bootstrap` (sendSync) and `onPresentationSlide` (on) are not invocations
+ * `bootstrap` (sendSync), `onPresentationSlide` and `onEgress` (on) are not invocations
  * and are merged by the preload adapter instead.
  */
 export const CHANNEL_MAP = {
@@ -82,6 +82,12 @@ export const CHANNEL_MAP = {
   syncStatus: 'sync:status',
   syncNow: 'sync:now',
   syncDevices: 'sync:devices',
+  integrations: 'integrations:list',
+  integrationSave: 'integrations:save',
+  integrationKey: 'integrations:key',
+  integrationSendNotes: 'integrations:sendNotes',
+  integrationCreateIssue: 'integrations:createIssue',
+  integrationTranscribe: 'integrations:transcribe',
 } as const satisfies Record<string, string>;
 
 /** Methods whose original signature has optional trailing parameters. */

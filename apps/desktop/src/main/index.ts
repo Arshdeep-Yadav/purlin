@@ -6,6 +6,10 @@ import { assemblePdf } from './pdf.js';
 import { hashPassword, LoginThrottle, validateSignup, verifyPassword } from './auth.js';
 import { listHubDevices, pairWithHub } from './hub.js';
 import { createIpcHandler } from './rpc.js';
+import {
+  buildChatPayload, createGithubIssue, postChat, sendMail, transcribeAudio, validateIntegration,
+  type IntegrationConfig, type IntegrationKind,
+} from './integrations.js';
 import { runSync, toLastError } from './sync.js';
 import { startScheduler } from './scheduler.js';
 import {
@@ -22,6 +26,7 @@ import {
   type AuthResult, type AuthStatus, type Bootstrap, type LoginInput, type Presentation, type PresentationState,
   type Slide,
   type AgentStatusInput, type HubDevice, type PairResult, type Profile, type SignupInput, type SyncConfig, type SyncStatus,
+  type IntegrationResult, type IntegrationView,
 } from '../shared';
 
 let db: PurlinDb | null = null;
@@ -269,6 +274,62 @@ function authStatus(): AuthStatus {
     email: account?.email ?? null,
     displayName: session?.displayName ?? account?.displayName ?? null,
   };
+}
+
+const INTEGRATION_KINDS: IntegrationKind[] = ['mail', 'chat', 'github', 'transcribe'];
+
+function readIntegration(kind: IntegrationKind): IntegrationConfig {
+  const raw = db?.getSetting(`integration.${kind}`);
+  try {
+    return { kind, enabled: false, ...(raw ? JSON.parse(raw) as Partial<IntegrationConfig> : {}) };
+  } catch { return { kind, enabled: false }; }
+}
+
+function integrationViews(): IntegrationView[] {
+  return INTEGRATION_KINDS.map((kind) => {
+    const config = readIntegration(kind);
+    const hasKey = Boolean(db?.getSetting(`integration.key.${kind}`));
+    const last4 = config.from?.slice(-4) ?? config.owner?.slice(-4) ?? config.webhookUrl?.slice(-4) ?? '';
+    const configured = hasKey || Boolean(config.webhookUrl) || Boolean(config.defaultTo);
+    return { config, configured, last4 };
+  });
+}
+
+function saveIntegration(config: IntegrationConfig): IntegrationView[] {
+  const errors = validateIntegration(config);
+  if (errors.length) throw new Error(errors.join('; '));
+  db?.setSetting(`integration.${config.kind}`, JSON.stringify({ ...config, enabled: Boolean(config.enabled) }));
+  return integrationViews();
+}
+
+async function storeIntegrationKey(kind: IntegrationKind, secret: string): Promise<IntegrationView[]> {
+  assertSecretStore();
+  const cipher = await safeStorage.encryptStringAsync(secret);
+  db?.setSetting(`integration.key.${kind}`, cipher.toString('base64'));
+  return integrationViews();
+}
+
+async function readIntegrationKey(kind: IntegrationKind): Promise<string> {
+  const cipher = db?.getSetting(`integration.key.${kind}`);
+  if (!cipher) return '';
+  assertSecretStore();
+  const value = await safeStorage.decryptStringAsync(Buffer.from(cipher, 'base64'));
+  if (value.shouldReEncrypt) {
+    const again = await safeStorage.encryptStringAsync(value.result);
+    db?.setSetting(`integration.key.${kind}`, again.toString('base64'));
+  }
+  return value.result;
+}
+
+function emitEgress(active: boolean): void {
+  for (const window of BrowserWindow.getAllWindows()) window.webContents.send('egress', active);
+}
+
+async function integrationAction(run: () => Promise<IntegrationResult>): Promise<IntegrationResult> {
+  emitEgress(true);
+  try { return await run(); }
+  catch (error) { return { ok: false, message: error instanceof Error ? error.message : String(error) }; }
+  finally { emitEgress(false); }
 }
 
 function registerIpc(): void {
@@ -526,6 +587,67 @@ function registerIpc(): void {
       return [];
     }
     return result.value;
+  });
+
+  handle('integrations:list', () => integrationViews());
+  handle('integrations:save', (_event, config: IntegrationConfig) => saveIntegration(config));
+  handle('integrations:key', async (_event, kind: IntegrationKind, secret: string) => storeIntegrationKey(kind, secret));
+  handle('integrations:sendNotes', async (_event, id: string, to: string, channel: 'mail' | 'chat'): Promise<IntegrationResult> => {
+    const meeting = db?.listMeetings().find((item) => item.id === id);
+    if (!meeting) return { ok: false, message: 'Meeting not found' };
+    const notes = meeting.notes?.trim();
+    if (!notes) return { ok: false, message: 'Add notes to this meeting before sending' };
+    if (channel === 'mail') {
+      const config = readIntegration('mail');
+      const errors = validateIntegration(config);
+      if (errors.length) return { ok: false, message: errors.join('; ') };
+      const recipient = to.trim() || config.defaultTo || '';
+      if (!recipient) return { ok: false, message: 'Enter a recipient' };
+      return integrationAction(async () => {
+        const result = await sendMail(config, await readIntegrationKey('mail'), recipient, `${meeting.title} — notes`, notes);
+        return result.ok ? { ok: true, message: `Notes sent to ${recipient}` } : { ok: false, message: result.error ?? 'Mail failed' };
+      });
+    }
+    const config = readIntegration('chat');
+    if (!config.webhookUrl) return { ok: false, message: 'Set a chat webhook URL first' };
+    return integrationAction(async () => {
+      const result = await postChat(fetch, config.webhookUrl!, buildChatPayload(meeting.title, notes));
+      return result.ok ? { ok: true, message: 'Notes posted to chat' } : { ok: false, message: `Chat returned ${result.status}` };
+    });
+  });
+  handle('integrations:createIssue', async (_event, id: string): Promise<IntegrationResult> => {
+    const meeting = db?.listMeetings().find((item) => item.id === id);
+    if (!meeting) return { ok: false, message: 'Meeting not found' };
+    const config = readIntegration('github');
+    const errors = validateIntegration(config);
+    if (errors.length) return { ok: false, message: errors.join('; ') };
+    const token = await readIntegrationKey('github');
+    if (!token) return { ok: false, message: 'Save a GitHub token first' };
+    return integrationAction(async () => {
+      const result = await createGithubIssue(fetch, config, token, meeting.title, meeting.notes ?? '');
+      return result.ok
+        ? { ok: true, message: 'GitHub issue created', url: result.url }
+        : { ok: false, message: `GitHub returned ${result.status ?? 'an error'}` };
+    });
+  });
+  handle('integrations:transcribe', async (_event, filePath: string): Promise<IntegrationResult> => {
+    const config = readIntegration('transcribe');
+    if (!config.baseUrl) return { ok: false, message: 'Set a transcription endpoint first' };
+    let audio: Buffer;
+    try {
+      const resolved = path.resolve(String(filePath ?? ''));
+      if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) return { ok: false, message: 'Audio file not found' };
+      audio = fs.readFileSync(resolved);
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : String(error) };
+    }
+    const key = await readIntegrationKey('transcribe');
+    return integrationAction(async () => {
+      const result = await transcribeAudio(fetch, config, key, audio, path.basename(String(filePath)));
+      return result.ok && result.text
+        ? { ok: true, message: result.text }
+        : { ok: false, message: `Transcription failed (${result.status ?? 'no text returned'})` };
+    });
   });
 
   handle('ai:status', () => aiStatus());

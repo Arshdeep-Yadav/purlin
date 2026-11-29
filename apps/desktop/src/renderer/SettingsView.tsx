@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AiProviderConfig, AiSettings, AiStatus, HubDevice, LoopRecipe, RecipeSaveInput, SchemaHealth, SyncConfig, SyncStatus } from '../shared';
 import { DevNotice } from './DevNotice.js';
+import { IntegrationsView } from './IntegrationsView.js';
 
 // The custom-provider bridge is added alongside this UI; keep the renderer typed
 // against the agreed contract without touching the shared API surface here.
@@ -206,6 +207,7 @@ export function SettingsView({ onEgress }: { onEgress: (active: boolean) => void
           >{message}</div>
         )}
       </section>
+      <IntegrationsView />
       <section className="settings-block" data-purlin-id="custom-providers">
         <h2>Custom providers</h2>
         <p className="muted">Custom providers call the URL you enter. Local providers must use loopback. Cloud calls need explicit opt-in and show the egress badge.</p>

@@ -160,6 +160,10 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
+    window.purlin.onEgress?.(setEgress);
+  }, []);
+
+  useEffect(() => {
     persistFilter(currentFilter);
   }, [currentFilter]);
 

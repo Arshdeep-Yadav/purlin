@@ -66,7 +66,7 @@ $env:PURLIN_WORKSPACE = "$env:TEMP\purlin-dev"
 Verify a checkout with:
 
 ```sh
-corepack pnpm test         # 523 tests / 74 files
+corepack pnpm test         # 539 tests / 79 files
 corepack pnpm typecheck
 corepack pnpm build
 corepack pnpm check:release
@@ -111,6 +111,13 @@ catalog. Agents take atomic claims with a liveness clock, write handoff packets,
 log typed activity and plans, and route questions to the human decision queue.
 A roster shows presence and heartbeat age; agent memory and versioned guidance
 stay proposals until a human accepts them.
+
+### Integrate (opt-in)
+Settings → Integrations configures mail (SMTP), a chat webhook, GitHub and a
+transcription endpoint. Credentials stay in the OS keychain, every call runs in
+Main, and a cloud call shows the egress badge. Meetings gain structured notes,
+Whisper Flow dictation import, local transcription and buttons to send notes or
+create a GitHub issue — all human-triggered. See [integrations](docs/INTEGRATIONS.md).
 
 ### Work with a team (optional)
 A headless hub at an explicit URL relays ops with one-time pairing codes and

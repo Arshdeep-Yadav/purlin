@@ -40,6 +40,15 @@ Settings → Providers is the entry point. Copy in the panel is deliberately con
 A local provider that is not running simply cannot answer; the panel says
 "Local · start the provider to use it" rather than implying it is live.
 
+## Connect integrations
+
+Settings → Integrations has four opt-in cards: mail (SMTP 465), chat webhook,
+GitHub (base URL, owner, repo, token) and meeting transcription. Credentials go
+into the OS keychain and cloud calls show the egress badge. In Meetings, add
+notes, import Whisper Flow dictation, transcribe a local audio file, or press
+Send by mail / Post to chat / Create GitHub issue. See
+[integrations](INTEGRATIONS.md).
+
 ## Connect a coding agent
 
 The MCP server speaks stdio and stateless HTTP. Point your agent at the workspace

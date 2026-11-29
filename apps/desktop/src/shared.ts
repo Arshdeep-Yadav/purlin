@@ -225,7 +225,32 @@ export interface PurlinApi {
   syncStatus(): Promise<SyncStatus>;
   syncNow(): Promise<SyncReport | AiFailure>;
   syncDevices(): Promise<HubDevice[]>;
+  integrations(): Promise<IntegrationView[]>;
+  integrationSave(config: IntegrationConfig): Promise<IntegrationView[]>;
+  integrationKey(kind: IntegrationKind, secret: string): Promise<IntegrationView[]>;
+  integrationSendNotes(id: string, to: string, channel: 'mail' | 'chat'): Promise<IntegrationResult>;
+  integrationCreateIssue(id: string): Promise<IntegrationResult>;
+  integrationTranscribe(filePath: string): Promise<IntegrationResult>;
+  onEgress(callback: (active: boolean) => void): void;
 }
+
+export type IntegrationKind = 'mail' | 'chat' | 'github' | 'transcribe';
+export type IntegrationConfig = {
+  kind: IntegrationKind;
+  enabled: boolean;
+  smtpHost?: string;
+  smtpPort?: number;
+  secure?: boolean;
+  from?: string;
+  defaultTo?: string;
+  webhookUrl?: string;
+  baseUrl?: string;
+  owner?: string;
+  repo?: string;
+  model?: string;
+};
+export type IntegrationView = { config: IntegrationConfig; configured: boolean; last4: string };
+export type IntegrationResult = { ok: boolean; message: string; url?: string };
 
 export type SyncConfig = { url: string; token: string; enabled: boolean };
 

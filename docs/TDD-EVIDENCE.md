@@ -106,6 +106,18 @@ id then name then default, and both approval and revert remote paths use it.
 `App.tsx`. Seams: MCP tool boundary, `db.dispatch`, replica `applyRemoteOp`,
 and the pure dispatch outcome. Full suite: 514 passed / 72 files.
 
+## Integrations and meeting notes (2026-11-30)
+
+RED: no integration module or bridge surface existed; the new module import
+failed. GREEN: `integrations.ts` owns validation, payload builders and the
+HTTP/SMTP executors; IPC handlers run them in Main with egress events; the
+renderer adds Settings → Integrations and a richer Meetings notes panel. Tests
+cover validation, RFC822/chat/GitHub payloads, fake-fetch executors, bridge
+wiring and UI hooks. Full suite: 539 passed / 79 files.
+
+SMTP supports implicit TLS on 465 only — STARTTLS is refused with an explicit
+error rather than downgrading. UI hooks are source contracts, not rendered QA.
+
 ## Coverage and known gaps
 
 - Vitest was run without a coverage provider; the project has no `test:coverage`
@@ -123,7 +135,7 @@ and the pure dispatch outcome. Full suite: 514 passed / 72 files.
 ```
 corepack pnpm build
 corepack pnpm typecheck
-corepack pnpm test          # 523 passed (74 files) after in-development notices
+corepack pnpm test          # 539 passed (79 files) after integrations and meeting notes
 corepack pnpm check:release
 node <temp>/check-links.mjs
 ```

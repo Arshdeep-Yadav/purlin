@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { ulid, type Command, type Issue, type Meeting } from '@purlin/core';
 import { dateInputValue } from './Timeline';
 
+const NOTES_TEMPLATE = 'Agenda\n\nDecisions\n\nAction items';
+
 export function MeetingsView({ meetings, issues, run, onOpenIssue }: {
   meetings: Meeting[];
   issues: Issue[];
@@ -14,6 +16,29 @@ export function MeetingsView({ meetings, issues, run, onOpenIssue }: {
   const [duration, setDuration] = useState(30);
   const [issueId, setIssueId] = useState('');
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [selected, setSelected] = useState('');
+  const [dictation, setDictation] = useState('');
+  const [audioPath, setAudioPath] = useState('');
+  const [recipient, setRecipient] = useState('');
+  const [message, setMessage] = useState('');
+
+  const activeId = selected && meetings.some((meeting) => meeting.id === selected)
+    ? selected : meetings[0]?.id ?? '';
+  const active = meetings.find((meeting) => meeting.id === activeId);
+  const activeNotes = active ? notes[active.id] ?? active.notes : '';
+
+  const setActiveNotes = (value: string) => {
+    if (!active) return;
+    setNotes((current) => ({ ...current, [active.id]: value }));
+  };
+
+  const persistNotes = () => {
+    if (!active || activeNotes === active.notes) return;
+    void run({
+      type: 'meeting.note', commandId: ulid(), actor: { type: 'user', id: 'local' },
+      input: { id: active.id, notes: activeNotes },
+    });
+  };
 
   const create = () => {
     if (!title.trim() || !date) return;
@@ -26,6 +51,12 @@ export function MeetingsView({ meetings, issues, run, onOpenIssue }: {
       },
     });
     setTitle('');
+  };
+
+  const act = async (invoke: () => Promise<{ ok: boolean; message: string }>) => {
+    persistNotes();
+    const result = await invoke();
+    setMessage(result.message);
   };
 
   return (
@@ -48,31 +79,60 @@ export function MeetingsView({ meetings, issues, run, onOpenIssue }: {
       </form>
 
       {meetings.length === 0 && <div className="empty"><p>No meetings scheduled. Add one above, or ask the Guide.</p></div>}
+
+      {active && (
+        <section className="meeting-notes" data-purlin-id="meeting-notes-panel">
+          <div className="page-head">
+            <div><h2>Meeting notes · {active.title}</h2><p className="field-hint">Agenda, decisions and action items stay in this workspace. Integrations are opt-in from Settings.</p></div>
+            <button className="ghost" onClick={() => { setActiveNotes(NOTES_TEMPLATE); }}>Structure notes</button>
+          </div>
+          <label>Notes
+            <textarea
+              data-purlin-id="meeting-notes-editor"
+              value={activeNotes}
+              onChange={(event) => setActiveNotes(event.target.value)}
+              onBlur={persistNotes}
+              placeholder="Agenda, decisions, follow-ups…"
+            />
+          </label>
+          <div className="meeting-dictation">
+            <label>Dictation text
+              <textarea value={dictation} onChange={(event) => setDictation(event.target.value)} placeholder="Paste text dictated in Whisper Flow…" />
+            </label>
+            <button className="ghost" data-purlin-id="meeting-add-dictation" disabled={!dictation.trim()} onClick={() => {
+              setActiveNotes(`${activeNotes}${activeNotes && !activeNotes.endsWith('\n') ? '\n' : ''}${dictation.trim()}`);
+              setDictation('');
+            }}>Add dictation</button>
+          </div>
+          <div className="meeting-transcribe">
+            <label>Audio file path
+              <input value={audioPath} onChange={(event) => setAudioPath(event.target.value)} placeholder="C:\\recordings\\standup.wav" />
+            </label>
+            <button className="ghost" data-purlin-id="meeting-transcribe" disabled={!audioPath.trim()} onClick={() => void act(() => window.purlin.integrationTranscribe(audioPath))}>Transcribe</button>
+          </div>
+          <div className="meeting-share">
+            <label>Recipient
+              <input value={recipient} onChange={(event) => setRecipient(event.target.value)} placeholder="team@example.com" />
+            </label>
+            <button data-purlin-id="meeting-send-mail" onClick={() => void act(() => window.purlin.integrationSendNotes(active.id, recipient, 'mail'))}>Send by mail</button>
+            <button className="ghost" data-purlin-id="meeting-send-chat" onClick={() => void act(() => window.purlin.integrationSendNotes(active.id, recipient, 'chat'))}>Post to chat</button>
+            <button className="ghost" data-purlin-id="meeting-create-issue" onClick={() => void act(() => window.purlin.integrationCreateIssue(active.id))}>Create GitHub issue</button>
+          </div>
+          {message && <p className="field-hint" role="status" aria-live="polite">{message}</p>}
+          {message.startsWith('http') && <a href={message} target="_blank" rel="noreferrer">{message}</a>}
+        </section>
+      )}
+
       <div className="meeting-list">
         {meetings.map((meeting) => {
           const issue = meeting.issueId ? issues.find((item) => item.id === meeting.issueId) : undefined;
-          const draft = notes[meeting.id] ?? meeting.notes;
           return (
             <article className="meeting-card" key={meeting.id} data-purlin-id={`meeting-${meeting.id}`}>
               <header>
-                <strong>{meeting.title}</strong>
+                <button className="ghost" onClick={() => setSelected(meeting.id)}>{meeting.title}</button>
                 <span className="muted">{new Date(meeting.startsAt).toLocaleString()} · {Math.round((meeting.endsAt - meeting.startsAt) / 60_000)} min</span>
                 {issue && <button className="ghost" onClick={() => onOpenIssue(issue.id)}>{issue.identifier}</button>}
               </header>
-              <label>Notes
-                <textarea
-                  value={draft}
-                  onChange={(event) => setNotes((current) => ({ ...current, [meeting.id]: event.target.value }))}
-                  onBlur={() => {
-                    if (draft === meeting.notes) return;
-                    void run({
-                      type: 'meeting.note', commandId: ulid(), actor: { type: 'user', id: 'local' },
-                      input: { id: meeting.id, notes: draft },
-                    });
-                  }}
-                  placeholder="Agenda, decisions, follow-ups…"
-                />
-              </label>
             </article>
           );
         })}

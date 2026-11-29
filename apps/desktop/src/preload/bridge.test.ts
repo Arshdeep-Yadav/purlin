@@ -8,7 +8,7 @@ const shared = fs.readFileSync(path.resolve(import.meta.dirname, '../shared.ts')
 const from = shared.indexOf(interfaceStart) + interfaceStart.length;
 const to = shared.indexOf('\n}', from);
 const members = [...shared.slice(from, to).matchAll(/^ {2}([A-Za-z][A-Za-z0-9]*)[:(]/gm)].map((match) => match[1]!);
-const special = new Set(['bootstrap', 'onPresentationSlide']);
+const special = new Set(['bootstrap', 'onPresentationSlide', 'onEgress']);
 const invokeMethods = members.filter((name) => !special.has(name));
 
 describe('createBridge', () => {

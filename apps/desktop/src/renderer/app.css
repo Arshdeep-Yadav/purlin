@@ -113,6 +113,15 @@ button:hover { border-color: var(--border-strong); }
 .queue-actions { margin-left: auto; display: flex; gap: 6px; }
 .approval-diff { color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
 .dev-notice { border-inline-start: 2px solid var(--border-control); padding-inline-start: 8px; margin: 0 0 12px; color: var(--text-secondary); font-size: 11px; line-height: 1.5; }
+.integration-card { border-top: 1px solid var(--border-subtle); padding-block: 10px; display: grid; gap: 6px; }
+.integration-card h3 { font-size: 12px; margin: 0; }
+.integration-card .field { margin-top: 0; }
+.integration-card button { justify-self: start; }
+.meeting-notes { border: 1px solid var(--border-control); border-radius: var(--r-sm); padding: 14px; margin-block: 12px; background: var(--bg-surface); }
+.meeting-notes .page-head h2 { font-size: 14px; }
+.meeting-dictation, .meeting-transcribe, .meeting-share { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 10px; }
+.meeting-dictation label, .meeting-transcribe label, .meeting-share label { flex: 1 1 220px; }
+.meeting-dictation textarea { min-height: 56px; }
 .triage-row { align-items: flex-start; }
 .triage-target { margin-top: 8px; }
 .triage-target select { height: 28px; max-width: 340px; border: 1px solid var(--border-control); border-radius: var(--r-xs); background: var(--bg-raised); color: var(--text-primary); font-size: 12px; }
