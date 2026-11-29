@@ -145,6 +145,15 @@ startup failure shows a dialog. Full suite: 550 passed / 83 files.
 
 The scheduler `db busy` log under parallel load remains a known flake.
 
+## Feature interconnection (2026-11-30)
+
+Three cross-feature gaps were closed. Meetings can extract the Decisions and
+Action items sections into real local decisions and issues through the existing
+`run` seam. Paired hub devices are imported as non-local roster members on
+device sync, so chat recipient ids, assignee and @mention share one identity.
+Migration 1 now writes a `backups/pre-migrate-*.db` snapshot before DDL. Tests
+cover the note parser, roster import and the full suite: 553 passed / 83 files.
+
 ## Coverage and known gaps
 
 - Vitest was run without a coverage provider; the project has no `test:coverage`
@@ -162,7 +171,7 @@ The scheduler `db busy` log under parallel load remains a known flake.
 ```
 corepack pnpm build
 corepack pnpm typecheck
-corepack pnpm test          # 550 passed (83 files) after wiring fixes
+corepack pnpm test          # 553 passed (83 files) after feature interconnection
 corepack pnpm check:release
 node <temp>/check-links.mjs
 ```

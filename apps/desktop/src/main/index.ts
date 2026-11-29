@@ -674,6 +674,11 @@ function registerIpc(): void {
       db?.setSetting('hub.lastError', result.error.message);
       return [];
     }
+    // A paired hub device is also a teammate: make it visible in the roster,
+    // assignee picker and @mention list without a second account system.
+    for (const device of result.value) {
+      if (!device.revokedAt) db?.importHubDevice(device.id, device.name);
+    }
     return result.value;
   });
 

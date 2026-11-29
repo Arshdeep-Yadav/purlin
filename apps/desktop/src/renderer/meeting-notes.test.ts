@@ -27,6 +27,8 @@ describe('meeting notes and integration actions', () => {
     expect(text).toContain('const act = async');
     expect(text).toContain('const saved = await persistNotes()');
     expect(text).toContain('data-purlin-id="meeting-issue-link"');
+    expect(text).toContain('data-purlin-id="meeting-extract"');
+    expect(text).toContain('extractMeetingNotes(activeNotes)');
     expect(text.indexOf('const act = async')).toBeLessThan(text.indexOf('integrationSendNotes'));
   });
 });

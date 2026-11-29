@@ -1295,6 +1295,13 @@ export class PurlinDb {
     const versionRow = this.db.pragma('user_version') as { user_version?: number } | undefined;
     const version = versionRow?.user_version ?? 0;
     if (version >= 1) return;
+    // Keep a restorable copy before the first DDL touches an older workspace.
+    // A brand-new empty database cannot be backed up with VACUUM INTO; ignore
+    // that case rather than blocking first run.
+    try {
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      this.backup(path.join(path.dirname(this.file), 'backups', `pre-migrate-${stamp}.db`));
+    } catch { /* new or unreadable workspace: migration still proceeds */ }
     const file = new URL('../src/migrations/0001_init.sql', import.meta.url);
     const sql = fs.readFileSync(file, 'utf8');
     const checksum = createHash('sha256').update(sql).digest('hex');
@@ -1378,6 +1385,20 @@ export class PurlinDb {
     const trimmed = name.trim().slice(0, 80) || 'Purlin';
     const slug = trimmed.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'workspace';
     this.db.prepare('UPDATE workspaces SET name = ?, slug = ?').run(trimmed, slug);
+  }
+
+  /** Add a paired hub device as a roster member. The device id is the member id. */
+  importHubDevice(deviceId: string, name: string): boolean {
+    const id = String(deviceId ?? '').trim();
+    if (!id) return false;
+    const now = Date.now();
+    if (!this.db.prepare('SELECT 1 FROM users WHERE id = ?').get(id)) {
+      this.db.prepare(`INSERT INTO users(id,display_name,email,is_local,created_at) VALUES (?,?,?,0,?)`)
+        .run(id, String(name ?? id).trim().slice(0, 80) || id, `${id}@hub.local`, now);
+    }
+    this.db.prepare(`INSERT OR IGNORE INTO workspace_members(workspace_id,user_id,role,joined_at) VALUES (?,?,'member',?)`)
+      .run(this.getMeta()?.id ?? '', id, now);
+    return true;
   }
 
   listMembers(workspaceId = this.getMeta()?.id ?? ''): Member[] {

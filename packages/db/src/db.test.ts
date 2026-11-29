@@ -187,6 +187,17 @@ describe('human-only commands', () => {
   });
 });
 
+describe('hub roster', () => {
+  it('imports a hub device as a non-local member once', () => {
+    const db = workspace();
+    expect(db.importHubDevice('device-abc', 'Ada')).toBe(true);
+    expect(db.importHubDevice('device-abc', 'Ada')).toBe(true);
+    const member = db.listMembers().find((entry) => entry.id === 'device-abc');
+    expect(member).toMatchObject({ id: 'device-abc', displayName: 'Ada', isLocal: false });
+    expect(db.listMembers().filter((entry) => entry.id === 'device-abc')).toHaveLength(1);
+  });
+});
+
 describe('atomic claims', () => {
   it('refuses a second live claim on the same issue', () => {
     const db = workspace();

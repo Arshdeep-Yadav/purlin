@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { ulid, type Command, type Issue, type Meeting } from '@purlin/core';
 import { dateInputValue } from './Timeline';
+import { extractMeetingNotes } from './meetingExtract.js';
 
 const NOTES_TEMPLATE = 'Agenda\n\nDecisions\n\nAction items';
 
@@ -59,6 +60,34 @@ export function MeetingsView({ meetings, issues, run, onOpenIssue }: {
     setMessage('Meeting scheduled.');
   };
 
+  const extract = async () => {
+    if (!active) return;
+    const saved = await persistNotes();
+    if (!saved) { setMessage('Notes could not be saved locally. Extraction cancelled.'); return; }
+    const { decisions, actions } = extractMeetingNotes(activeNotes);
+    if (!decisions.length && !actions.length) {
+      setMessage('Use the Decisions and Action items headings to mark items for extraction.');
+      return;
+    }
+    const contextMd = `Meeting: ${active.title} · ${new Date(active.startsAt).toLocaleDateString()}`;
+    let ok = true;
+    for (const decision of decisions) {
+      ok = await run({
+        type: 'decision.log', commandId: ulid(), actor: { type: 'user', id: 'local' },
+        input: { title: decision.slice(0, 120), contextMd, decisionMd: decision, alternatives: [] },
+      }) && ok;
+    }
+    for (const action of actions) {
+      ok = await run({
+        type: 'issue.create', commandId: ulid(), actor: { type: 'user', id: 'local' },
+        input: { title: action.slice(0, 200), description: contextMd },
+      }) && ok;
+    }
+    setMessage(ok
+      ? `Saved ${decisions.length} decision(s) and ${actions.length} issue(s) in this workspace.`
+      : 'Some items could not be saved. Check the workspace and retry.');
+  };
+
   const act = async (invoke: () => Promise<{ ok: boolean; message: string; url?: string }>) => {
     const saved = await persistNotes();
     if (!saved) { setMessage('Notes could not be saved locally. The action was cancelled.'); return; }
@@ -101,6 +130,7 @@ export function MeetingsView({ meetings, issues, run, onOpenIssue }: {
               if (activeNotes.trim()) { setMessage('Notes already exist — the template only fills an empty note.'); return; }
               setActiveNotes(NOTES_TEMPLATE);
             }}>Structure notes</button>
+            <button data-purlin-id="meeting-extract" onClick={() => void extract()}>Extract to workspace</button>
           </div>
           <label>Notes
             <textarea
