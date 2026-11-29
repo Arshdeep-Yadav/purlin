@@ -52,6 +52,14 @@ Empty stage: monochrome mark, "Nothing here yet" (24/30), one plain sentence,
 and a real `C` button that focuses the capture input — the help affordance and
 the recovery action are the same control.
 
+The app icon is the fixed warm-dark tile with the off-white mark, exported from
+`assets/brand/purlin-app-icon.svg` to `apps/desktop/build/app-icon.png` and shown
+in the topbar, windows, tab and installer. The mark never takes the accent.
+
+Keyboard focus is a 2px `--accent` outline with a 1px offset on every
+interactive element. Secondary buttons get a 1px press shift; the solid primary
+keeps its scale press. Page headers carry one hairline underline.
+
 Settings → Providers: first-run setup is three numbered hairline steps at 12px
 `--text-secondary`, with commands in `--font-mono` chips on `--bg-raised`. No
 card carpet, no accent badge — the accent stays reserved for focus and the

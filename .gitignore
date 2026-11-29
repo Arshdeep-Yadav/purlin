@@ -27,6 +27,9 @@ dist/
 dist-electron/
 out/
 build/
+!apps/desktop/build/
+apps/desktop/build/*
+!apps/desktop/build/app-icon.png
 release/
 coverage/
 *.tsbuildinfo

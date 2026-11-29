@@ -569,7 +569,7 @@ export default function App() {
       <a className="skip-link" href="#main">Skip to content</a>
       <header className="topbar" inert={paletteOpen}>
         <div className="crumbs">
-          <svg className="logo" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fillRule="evenodd" d="M6 21V3h8.5l4.5 4.5v6.5H9V21H6Z M9 6h7v6.5H9V6Z" /></svg>
+          <img className="logo" src="/icon.png" width="22" height="22" alt="" />
           <strong>Purlin</strong><span className="sep">/</span><span>{state.workspace.name}</span>
         </div>
         <button className="search-trigger" onClick={(event) => { paletteTriggerRef.current = event.currentTarget; setPaletteOpen(true); }}>

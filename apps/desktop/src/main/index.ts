@@ -85,6 +85,7 @@ function rendererTarget(win: BrowserWindow, query = ''): void {
 
 function createDeckWindow(boardId: string): void {
   const win = new BrowserWindow({
+    icon: appIconPath(),
     width: 1160, height: 760, minWidth: 900, minHeight: 600, show: false,
     backgroundColor: '#0a0908',
     webPreferences: {
@@ -99,8 +100,16 @@ function createDeckWindow(boardId: string): void {
   win.once('ready-to-show', () => win.show());
 }
 
+/** Resolved in Main so the packaged app and dev both show the brand mark. */
+function appIconPath(): string {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'app-icon.png')
+    : path.join(__dirname, '../../build/app-icon.png');
+}
+
 function createWindow(audience = false): BrowserWindow {
   const win = new BrowserWindow({
+    icon: appIconPath(),
     width: 1280,
     height: audience ? 720 : 800,
     minWidth: audience ? 800 : 1024,

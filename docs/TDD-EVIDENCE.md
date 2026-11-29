@@ -154,6 +154,16 @@ device sync, so chat recipient ids, assignee and @mention share one identity.
 Migration 1 now writes a `backups/pre-migrate-*.db` snapshot before DDL. Tests
 cover the note parser, roster import and the full suite: 553 passed / 83 files.
 
+## Brand icon and interface polish (2026-11-30)
+
+The packaged app previously used the default Electron icon. `purlin-app-icon.svg`
+is rasterised to a 512px PNG by `scripts/render-app-icon.cjs` using the bundled
+Electron/Chromium, copied to the renderer tab, used for all BrowserWindows, and
+declared in electron-builder for NSIS/DMG/AppImage. Interface polish adds a
+global keyboard focus ring, press feedback on secondary buttons, a hairline
+under page headers, consistent h2 rhythm and the real mark in the topbar. Full
+suite: 556 passed / 84 files.
+
 ## Coverage and known gaps
 
 - Vitest was run without a coverage provider; the project has no `test:coverage`
@@ -171,7 +181,7 @@ cover the note parser, roster import and the full suite: 553 passed / 83 files.
 ```
 corepack pnpm build
 corepack pnpm typecheck
-corepack pnpm test          # 553 passed (83 files) after feature interconnection
+corepack pnpm test          # 556 passed (84 files) after brand icon and UI polish
 corepack pnpm check:release
 node <temp>/check-links.mjs
 ```

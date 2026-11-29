@@ -47,5 +47,7 @@ or inverted form it stays intact.
 ## Build outputs
 
 `preview.html` renders every asset at 16 / 24 / 32 / 48 / 96 / 512 px on light and
-dark. The app-icon PNG/ICO/ICNS exports and `skills-ref`-style validation are a
-build step, not a source requirement.
+dark. `node scripts/render-app-icon.cjs` (run with the bundled Electron binary)
+rasterises `purlin-app-icon.svg` into `apps/desktop/build/app-icon.png`;
+electron-builder converts that PNG into the platform installer icon. The same
+PNG is the browser-tab favicon and the in-app topbar mark.
