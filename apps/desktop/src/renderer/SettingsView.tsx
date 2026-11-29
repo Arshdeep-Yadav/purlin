@@ -183,7 +183,7 @@ export function SettingsView({ onEgress }: { onEgress: (active: boolean) => void
           return (
           <div className="provider" key={provider.id}>
             <div><strong>{provider.label}</strong> <span className="muted">{provider.kind} · {provider.model}</span></div>
-            <div className="muted">{provider.kind === 'cloud' ? (provider.configured ? `Configured · …${provider.last4}` : 'No key configured') : 'Local · start the provider to use it'}</div>
+            <div className="muted">{provider.error ?? (provider.kind === 'cloud' ? (provider.configured ? `Configured · …${provider.last4}` : 'No key configured') : 'Local · start the provider to use it')}</div>
             {provider.kind === 'cloud' && (
               <div className="provider-key">
                 <input type="password" aria-label={`${provider.label} API key`} value={key} onChange={(e) => setBuiltinKeys({ ...builtinKeys, [provider.id]: e.target.value })} placeholder="Paste API key" />

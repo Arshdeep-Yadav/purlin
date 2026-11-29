@@ -32,6 +32,7 @@ export function validateIntegration(config: Partial<IntegrationConfig>): string[
     if (!config.from?.trim()) errors.push('From address is required');
     const port = Number(config.smtpPort ?? 465);
     if (!Number.isInteger(port) || port < 1 || port > 65535) errors.push('SMTP port must be 1–65535');
+    else if (port !== 465) errors.push('Use SMTP port 465 (implicit TLS); STARTTLS is not supported');
   }
   if (config.kind === 'chat') {
     const url = config.webhookUrl?.trim() ?? '';
@@ -94,8 +95,10 @@ export async function createGithubIssue(
   fetchImpl: FetchLike, config: IntegrationConfig, token: string, title: string, body: string,
 ): Promise<{ ok: boolean; url?: string; status?: number }> {
   if (!token) return { ok: false, status: 401 };
-  const base = (config.baseUrl ?? 'https://github.com').replace(/\/+$/, '');
-  const url = /\/api\/v3$/.test(base) ? base : `${base}/api/v3`;
+  const configured = (config.baseUrl ?? 'https://github.com').replace(/\/+$/, '');
+  // github.com uses api.github.com; GitHub Enterprise uses /api/v3.
+  const url = /^https:\/\/github\.com$/i.test(configured) ? 'https://api.github.com'
+    : /\/api\/v3$/.test(configured) ? configured : `${configured}/api/v3`;
   const response = await fetchImpl(`${url}/repos/${encodeURIComponent(config.owner ?? '')}/${encodeURIComponent(config.repo ?? '')}/issues`, {
     method: 'POST',
     headers: {
@@ -106,7 +109,8 @@ export async function createGithubIssue(
     body: JSON.stringify(buildGithubIssuePayload(title, body)),
   });
   const payload = await response.json().catch(() => ({})) as { html_url?: string };
-  return { ok: response.ok, url: payload.html_url, status: response.status };
+  // A 201 without html_url is not a usable issue link; report it as a failure.
+  return { ok: response.ok && typeof payload.html_url === 'string', url: payload.html_url, status: response.status };
 }
 
 export async function transcribeAudio(
@@ -133,19 +137,24 @@ export type SmtpLineSocket = {
 function nodeSocket(host: string, port: number, secure: boolean): SmtpLineSocket {
   const raw = secure ? tls.connect({ host, port, servername: host }) : net.connect({ host, port });
   let buffer = '';
-  const waiters: Array<(line: string) => void> = [];
+  const waiters: Array<{ resolve: (line: string) => void; reject: (error: Error) => void }> = [];
+  const fail = (error: Error) => {
+    while (waiters.length) waiters.shift()!.reject(error);
+  };
+  raw.setTimeout(15_000, () => { fail(new Error('SMTP timed out')); raw.destroy(); });
+  raw.on('error', (error) => fail(error));
+  raw.on('close', () => fail(new Error('SMTP connection closed')));
   raw.on('data', (chunk: Buffer) => {
     buffer += chunk.toString('utf8');
     let index: number;
     while ((index = buffer.indexOf('\n')) >= 0) {
       const line = buffer.slice(0, index).replace(/\r$/, '');
       buffer = buffer.slice(index + 1);
-      const waiter = waiters.shift();
-      if (waiter) waiter(line);
+      waiters.shift()?.resolve(line);
     }
   });
   return {
-    readLine: () => new Promise<string>((resolve) => waiters.push(resolve)),
+    readLine: () => new Promise<string>((resolve, reject) => waiters.push({ resolve, reject })),
     write: (data) => raw.write(data, 'utf8'),
     end: () => raw.end(),
   };

@@ -8,7 +8,7 @@ const read = (relative: string) => fs.readFileSync(path.join(root, 'apps/desktop
 describe('in-development warnings', () => {
   it('defines one quiet notice with a stable hook per area', () => {
     const notice = read('src/renderer/DevNotice.tsx');
-    for (const area of ['agents', 'team', 'ai']) {
+    for (const area of ['agents', 'team', 'ai', 'chat']) {
       expect(notice).toContain(`'${area}'`);
       expect(notice).toContain('data-purlin-id={`dev-notice-${area}`}');
     }

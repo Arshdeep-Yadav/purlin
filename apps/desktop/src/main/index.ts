@@ -7,7 +7,7 @@ import { hashPassword, LoginThrottle, validateSignup, verifyPassword } from './a
 import { listHubDevices, pairWithHub } from './hub.js';
 import { createIpcHandler } from './rpc.js';
 import {
-  buildChatPayload, createGithubIssue, postChat, sendMail, transcribeAudio, validateIntegration,
+  buildChatPayload, createGithubIssue, isCloudEndpoint, postChat, sendMail, transcribeAudio, validateIntegration,
   type IntegrationConfig, type IntegrationKind,
 } from './integrations.js';
 import {
@@ -179,6 +179,7 @@ function allProviders(): AiProviderConfig[] {
 
 async function aiStatus(): Promise<AiStatus[]> {
   const statuses: AiStatus[] = [];
+  const keyErrors: Record<string, string> = {};
   for (const provider of allProviders()) {
     let last4 = '';
     if (provider.kind === 'cloud') {
@@ -187,6 +188,7 @@ async function aiStatus(): Promise<AiStatus[]> {
         last4 = key.slice(-4);
       } catch {
         last4 = '';
+        keyErrors[provider.id] = 'Stored key could not be decrypted';
       }
     }
     statuses.push({
@@ -197,6 +199,7 @@ async function aiStatus(): Promise<AiStatus[]> {
       configured: provider.kind === 'local' || last4.length > 0,
       last4,
       custom: provider.custom === true,
+      ...(keyErrors[provider.id] ? { error: keyErrors[provider.id] } : {}),
     });
   }
   return statuses;
@@ -365,7 +368,7 @@ async function chatIdentity(): Promise<ChatIdentity> {
   };
 }
 
-async function chatState(): Promise<ChatState> {
+async function chatState(warning?: string): Promise<ChatState> {
   const identity = await chatIdentity();
   const devices: ChatDevice[] = [];
   const config = syncConfig();
@@ -382,7 +385,7 @@ async function chatState(): Promise<ChatState> {
       }
     } catch { /* offline: show locally cached messages only */ }
   }
-  return { identity, devices, messages: chatMessages() };
+  return { identity, devices, messages: chatMessages(), ...(warning ? { warning } : {}) };
 }
 
 function decryptIncoming(raw: string, privateKey: string, devices: ChatDevice[], myId: string): string | null {
@@ -403,11 +406,17 @@ function emitEgress(active: boolean): void {
   for (const window of BrowserWindow.getAllWindows()) window.webContents.send('egress', active);
 }
 
-async function integrationAction(run: () => Promise<IntegrationResult>): Promise<IntegrationResult> {
-  emitEgress(true);
+function guardIntegration(config: IntegrationConfig, cloud: boolean): string | null {
+  if (!config.enabled) return 'Enable this integration in Settings first';
+  if (cloud && aiSettings().localOnly) return 'Local-only mode is on. Allow cloud calls in Settings first.';
+  return null;
+}
+
+async function integrationAction(cloud: boolean, run: () => Promise<IntegrationResult>): Promise<IntegrationResult> {
+  if (cloud) emitEgress(true);
   try { return await run(); }
   catch (error) { return { ok: false, message: error instanceof Error ? error.message : String(error) }; }
-  finally { emitEgress(false); }
+  finally { if (cloud) emitEgress(false); }
 }
 
 function registerIpc(): void {
@@ -680,16 +689,20 @@ function registerIpc(): void {
       const config = readIntegration('mail');
       const errors = validateIntegration(config);
       if (errors.length) return { ok: false, message: errors.join('; ') };
+      const blocked = guardIntegration(config, isCloudEndpoint(`http://${config.smtpHost ?? ''}`));
+      if (blocked) return { ok: false, message: blocked };
       const recipient = to.trim() || config.defaultTo || '';
       if (!recipient) return { ok: false, message: 'Enter a recipient' };
-      return integrationAction(async () => {
+      return integrationAction(isCloudEndpoint(`http://${config.smtpHost ?? ''}`), async () => {
         const result = await sendMail(config, await readIntegrationKey('mail'), recipient, `${meeting.title} — notes`, notes);
         return result.ok ? { ok: true, message: `Notes sent to ${recipient}` } : { ok: false, message: result.error ?? 'Mail failed' };
       });
     }
     const config = readIntegration('chat');
     if (!config.webhookUrl) return { ok: false, message: 'Set a chat webhook URL first' };
-    return integrationAction(async () => {
+    const blocked = guardIntegration(config, isCloudEndpoint(config.webhookUrl));
+    if (blocked) return { ok: false, message: blocked };
+    return integrationAction(isCloudEndpoint(config.webhookUrl), async () => {
       const result = await postChat(fetch, config.webhookUrl!, buildChatPayload(meeting.title, notes));
       return result.ok ? { ok: true, message: 'Notes posted to chat' } : { ok: false, message: `Chat returned ${result.status}` };
     });
@@ -700,9 +713,11 @@ function registerIpc(): void {
     const config = readIntegration('github');
     const errors = validateIntegration(config);
     if (errors.length) return { ok: false, message: errors.join('; ') };
-    const token = await readIntegrationKey('github');
-    if (!token) return { ok: false, message: 'Save a GitHub token first' };
-    return integrationAction(async () => {
+    const blocked = guardIntegration(config, isCloudEndpoint(config.baseUrl));
+    if (blocked) return { ok: false, message: blocked };
+    return integrationAction(isCloudEndpoint(config.baseUrl), async () => {
+      const token = await readIntegrationKey('github');
+      if (!token) return { ok: false, message: 'Save a GitHub token first' };
       const result = await createGithubIssue(fetch, config, token, meeting.title, meeting.notes ?? '');
       return result.ok
         ? { ok: true, message: 'GitHub issue created', url: result.url }
@@ -712,6 +727,8 @@ function registerIpc(): void {
   handle('integrations:transcribe', async (_event, filePath: string): Promise<IntegrationResult> => {
     const config = readIntegration('transcribe');
     if (!config.baseUrl) return { ok: false, message: 'Set a transcription endpoint first' };
+    const blocked = guardIntegration(config, isCloudEndpoint(config.baseUrl));
+    if (blocked) return { ok: false, message: blocked };
     let audio: Buffer;
     try {
       const resolved = path.resolve(String(filePath ?? ''));
@@ -720,8 +737,8 @@ function registerIpc(): void {
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : String(error) };
     }
-    const key = await readIntegrationKey('transcribe');
-    return integrationAction(async () => {
+    return integrationAction(isCloudEndpoint(config.baseUrl), async () => {
+      const key = await readIntegrationKey('transcribe');
       const result = await transcribeAudio(fetch, config, key, audio, path.basename(String(filePath)));
       return result.ok && result.text
         ? { ok: true, message: result.text }
@@ -729,13 +746,19 @@ function registerIpc(): void {
     });
   });
 
-  handle('chat:identity', async (): Promise<ChatIdentity> => chatIdentity());
   handle('chat:refresh', async (): Promise<ChatState> => {
     const config = syncConfig();
     const identity = await chatIdentity();
     if (!config.url || !config.token) return chatState();
-    await publishChatKey(fetch, config.url, config.token, identity.publicKey).catch(() => false);
-    const keys = await listChatKeys(fetch, config.url, config.token).catch(() => []);
+    if (isCloudEndpoint(config.url) && aiSettings().localOnly) {
+      return chatState('Local-only mode is on. Chat with a remote hub is blocked.');
+    }
+    let warning = '';
+    const published = await publishChatKey(fetch, config.url, config.token, identity.publicKey)
+      .catch((error: unknown) => { warning = `Could not publish your key: ${error instanceof Error ? error.message : String(error)}`; return false; });
+    void published;
+    const keys = await listChatKeys(fetch, config.url, config.token)
+      .catch((error: unknown) => { warning ||= `Could not load the device directory: ${error instanceof Error ? error.message : String(error)}`; return []; });
     const devices: ChatDevice[] = keys.map((entry) => ({
       ...entry,
       fingerprint: keyFingerprint(entry.publicKey),
@@ -747,20 +770,24 @@ function registerIpc(): void {
     const remote = await pullChat(fetch, config.url, config.token, since).catch(() => []);
     const messages = chatMessages();
     const known = new Set(messages.map((message) => message.id));
+    let undecryptable = 0;
     for (const row of remote) {
       if (known.has(row.id)) continue;
       const text = decryptIncoming(row.payload, privateKey, devices, identity.deviceId);
       if (text) messages.push({ id: row.id, from: row.from, to: row.to, text, at: row.at, direction: 'in' });
+      else undecryptable += 1;
       known.add(row.id);
     }
     writeChatMessages(messages);
     const last = remote.reduce((max, row) => Math.max(max, row.id), since);
     db?.setSetting('chat.lastSeq', String(last));
-    return chatState();
+    if (undecryptable) warning ||= `${undecryptable} message(s) could not be decrypted. Verify the sender's fingerprint and refresh.`;
+    return chatState(warning);
   });
   handle('chat:send', async (_event, to: string, text: string): Promise<ChatState> => {
     const config = syncConfig();
     if (!config.url || !config.token) throw new Error('Connect a hub in Settings before chatting');
+    if (isCloudEndpoint(config.url) && aiSettings().localOnly) throw new Error('Local-only mode is on. Chat with a remote hub is blocked.');
     const trimmed = String(text ?? '').slice(0, 4000);
     if (!trimmed) throw new Error('Write a message first');
     const identity = await chatIdentity();
@@ -899,7 +926,12 @@ app.whenReady().then(() => {
     }
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
-}).catch((error: unknown) => console.error('purlin startup failed', error));
+}).catch((error: unknown) => {
+  const detail = error instanceof Error ? error.message : String(error);
+  console.error('purlin startup failed', error);
+  dialog.showErrorBox('Purlin could not start', `${detail}\n\nCheck the workspace folder and try again.`);
+  app.quit();
+});
 
 app.on('window-all-closed', () => {
   stopScheduler?.();

@@ -88,7 +88,6 @@ export const CHANNEL_MAP = {
   integrationSendNotes: 'integrations:sendNotes',
   integrationCreateIssue: 'integrations:createIssue',
   integrationTranscribe: 'integrations:transcribe',
-  chatIdentity: 'chat:identity',
   chatRefresh: 'chat:refresh',
   chatSend: 'chat:send',
   chatVerify: 'chat:verify',

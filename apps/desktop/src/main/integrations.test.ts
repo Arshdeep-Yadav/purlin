@@ -12,6 +12,11 @@ describe('integration validation', () => {
     expect(validateIntegration({ kind: 'mail', enabled: true, smtpHost: 'smtp.example.com' })).toContain('From address is required');
   });
 
+  it('refuses a non-465 SMTP port instead of hanging on STARTTLS', () => {
+    expect(validateIntegration({ kind: 'mail', enabled: true, smtpHost: 'smtp.example.com', smtpPort: 587, from: 'me@example.com' }))
+      .toContain('Use SMTP port 465 (implicit TLS); STARTTLS is not supported');
+  });
+
   it('accepts a complete mail config', () => {
     expect(validateIntegration({
       kind: 'mail', enabled: true, smtpHost: 'smtp.example.com', smtpPort: 465, from: 'me@example.com', defaultTo: 'team@example.com',
@@ -54,15 +59,18 @@ describe('integration executors', () => {
     expect(result).toEqual({ ok: true, status: 200 });
   });
 
-  it('creates a GitHub issue with the token but never logs it', async () => {
+  it('creates a GitHub issue at api.github.com with the token but never logs it', async () => {
     let seen = '';
-    const fakeFetch = async (_url: string, init: RequestInit) => {
+    let url = '';
+    const fakeFetch = async (target: string, init: RequestInit) => {
+      url = target;
       seen = String((init.headers as Record<string, string> | undefined)?.authorization ?? '');
       return new Response(JSON.stringify({ html_url: 'https://github.com/o/r/issues/1' }), { status: 201 });
     };
     const result = await createGithubIssue(fakeFetch as never, { kind: 'github', enabled: true, baseUrl: 'https://github.com', owner: 'o', repo: 'r' }, 'secret-token', 'Title', 'Body');
     expect(result.ok).toBe(true);
     expect(seen).toBe('Bearer secret-token');
+    expect(url).toBe('https://api.github.com/repos/o/r/issues');
   });
 
   it('transcribes audio through a local endpoint', async () => {

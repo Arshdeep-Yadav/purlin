@@ -131,6 +131,20 @@ Limits are documented in [E2EE-CHAT](E2EE-CHAT.md): no double ratchet, no
 post-compromise secrecy, no cryptographic sender authentication on direct
 messages, and no group revocation cryptography.
 
+## Wiring and silent-failure fixes (2026-11-30)
+
+Four read-only audits found broken connections in the newest features. Fixed:
+notes are awaited before an external action (no stale send) and not
+double-saved; "Structure notes" no longer overwrites existing notes; the GitHub
+issue URL is rendered; chat surfaces key-publish and undecryptable-message
+failures instead of dropping them; integration actions now honour the Enabled
+flag and local-only mode; SMTP rejects non-465 ports up front; SMTP sockets
+have error/close handling and a timeout; public GitHub uses `api.github.com`;
+transcription can store a key; hidden windows refresh on visibility change;
+startup failure shows a dialog. Full suite: 550 passed / 83 files.
+
+The scheduler `db busy` log under parallel load remains a known flake.
+
 ## Coverage and known gaps
 
 - Vitest was run without a coverage provider; the project has no `test:coverage`
@@ -148,7 +162,7 @@ messages, and no group revocation cryptography.
 ```
 corepack pnpm build
 corepack pnpm typecheck
-corepack pnpm test          # 549 passed (82 files) after encrypted chat
+corepack pnpm test          # 550 passed (83 files) after wiring fixes
 corepack pnpm check:release
 node <temp>/check-links.mjs
 ```

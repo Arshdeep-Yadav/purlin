@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ulid, type Command, type Issue, type Meeting } from '@purlin/core';
 import { dateInputValue } from './Timeline';
 
@@ -21,6 +21,8 @@ export function MeetingsView({ meetings, issues, run, onOpenIssue }: {
   const [audioPath, setAudioPath] = useState('');
   const [recipient, setRecipient] = useState('');
   const [message, setMessage] = useState('');
+  const [issueUrl, setIssueUrl] = useState('');
+  const lastPersisted = useRef<Record<string, string>>({});
 
   const activeId = selected && meetings.some((meeting) => meeting.id === selected)
     ? selected : meetings[0]?.id ?? '';
@@ -32,31 +34,42 @@ export function MeetingsView({ meetings, issues, run, onOpenIssue }: {
     setNotes((current) => ({ ...current, [active.id]: value }));
   };
 
-  const persistNotes = () => {
-    if (!active || activeNotes === active.notes) return;
-    void run({
+  const persistNotes = async (): Promise<boolean> => {
+    if (!active || activeNotes === active.notes || lastPersisted.current[active.id] === activeNotes) return true;
+    const ok = await run({
       type: 'meeting.note', commandId: ulid(), actor: { type: 'user', id: 'local' },
       input: { id: active.id, notes: activeNotes },
     });
+    if (ok) lastPersisted.current[active.id] = activeNotes;
+    return ok;
   };
 
-  const create = () => {
+  const create = async () => {
     if (!title.trim() || !date) return;
     const startsAt = new Date(`${date}T${time || '00:00'}:00`).getTime();
-    void run({
+    const ok = await run({
       type: 'meeting.create', commandId: ulid(), actor: { type: 'user', id: 'local' },
       input: {
         title: title.trim(), startsAt, endsAt: startsAt + Math.max(5, Math.min(480, duration)) * 60_000,
         issueId: issueId || null, notes: '',
       },
     });
+    if (!ok) { setMessage('Could not schedule this meeting. Nothing was saved.'); return; }
     setTitle('');
+    setMessage('Meeting scheduled.');
   };
 
-  const act = async (invoke: () => Promise<{ ok: boolean; message: string }>) => {
-    persistNotes();
-    const result = await invoke();
-    setMessage(result.message);
+  const act = async (invoke: () => Promise<{ ok: boolean; message: string; url?: string }>) => {
+    const saved = await persistNotes();
+    if (!saved) { setMessage('Notes could not be saved locally. The action was cancelled.'); return; }
+    try {
+      const result = await invoke();
+      setMessage(result.message);
+      setIssueUrl(result.url ?? '');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+      setIssueUrl('');
+    }
   };
 
   return (
@@ -66,7 +79,7 @@ export function MeetingsView({ meetings, issues, run, onOpenIssue }: {
         <span className="muted">{meetings.length} scheduled</span>
       </div>
 
-      <form className="meeting-form" onSubmit={(event) => { event.preventDefault(); create(); }}>
+      <form className="meeting-form" onSubmit={(event) => { event.preventDefault(); void create(); }}>
         <label>Title<input data-purlin-id="meeting-title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Sprint review" /></label>
         <label>Date<input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
         <label>Time<input type="time" value={time} onChange={(event) => setTime(event.target.value)} /></label>
@@ -84,7 +97,10 @@ export function MeetingsView({ meetings, issues, run, onOpenIssue }: {
         <section className="meeting-notes" data-purlin-id="meeting-notes-panel">
           <div className="page-head">
             <div><h2>Meeting notes · {active.title}</h2><p className="field-hint">Agenda, decisions and action items stay in this workspace. Integrations are opt-in from Settings.</p></div>
-            <button className="ghost" onClick={() => { setActiveNotes(NOTES_TEMPLATE); }}>Structure notes</button>
+            <button className="ghost" onClick={() => {
+              if (activeNotes.trim()) { setMessage('Notes already exist — the template only fills an empty note.'); return; }
+              setActiveNotes(NOTES_TEMPLATE);
+            }}>Structure notes</button>
           </div>
           <label>Notes
             <textarea
@@ -119,7 +135,7 @@ export function MeetingsView({ meetings, issues, run, onOpenIssue }: {
             <button className="ghost" data-purlin-id="meeting-create-issue" onClick={() => void act(() => window.purlin.integrationCreateIssue(active.id))}>Create GitHub issue</button>
           </div>
           {message && <p className="field-hint" role="status" aria-live="polite">{message}</p>}
-          {message.startsWith('http') && <a href={message} target="_blank" rel="noreferrer">{message}</a>}
+          {issueUrl && <a data-purlin-id="meeting-issue-link" href={issueUrl} target="_blank" rel="noreferrer">{issueUrl}</a>}
         </section>
       )}
 

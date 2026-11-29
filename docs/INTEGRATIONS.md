@@ -14,8 +14,11 @@ Send a meeting's notes by email.
 
 - Host, port, from address and optional default recipient.
 - Password or app password → stored in the OS keychain.
-- **Port 465 with implicit TLS is supported.** STARTTLS on 587 is deliberately
-  refused with a clear error rather than silently downgrading: use 465.
+- **Port 465 with implicit TLS is supported and enforced.** Other ports are
+  rejected in validation before any connection — STARTTLS is deliberately not
+  implemented rather than silently downgrading.
+- The **Enabled** checkbox must be on before an action will run.
+- Cloud endpoints are blocked while **Local-only mode** is on in Settings.
 - Action: Meetings → select a meeting → **Send by mail**.
 
 ## Chat webhook
@@ -45,7 +48,8 @@ Create a GitHub issue from a meeting's notes.
    `/audio/transcriptions` endpoint, e.g. a local Whisper server at
    `http://127.0.0.1:9000/v1` with model `whisper-1`. Enter an absolute path to
    an audio file and press **Transcribe**. Main reads the file and posts a
-   multipart request; cloud endpoints must use https and require opt-in.
+   multipart request; cloud endpoints must use https and require opt-in. An
+   optional API key can be stored in the keychain via **Save key**.
 
 ## Boundaries
 

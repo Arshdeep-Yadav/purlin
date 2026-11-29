@@ -116,6 +116,7 @@ export type AiStatus = {
   configured: boolean;
   last4: string;
   custom?: boolean;
+  error?: string;
 };
 
 export type AiSettings = {
@@ -232,7 +233,6 @@ export interface PurlinApi {
   integrationCreateIssue(id: string): Promise<IntegrationResult>;
   integrationTranscribe(filePath: string): Promise<IntegrationResult>;
   onEgress(callback: (active: boolean) => void): void;
-  chatIdentity(): Promise<ChatIdentity>;
   chatRefresh(): Promise<ChatState>;
   chatSend(to: string, text: string): Promise<ChatState>;
   chatVerify(deviceId: string): Promise<ChatState>;
@@ -241,7 +241,7 @@ export interface PurlinApi {
 export type ChatIdentity = { deviceId: string; publicKey: string; fingerprint: string; verified: string[] };
 export type ChatDevice = { id: string; name: string; publicKey: string; fingerprint: string; verified: boolean; self: boolean };
 export type ChatMessage = { id: number; from: string; to: string; text: string; at: number; direction: 'in' | 'out' };
-export type ChatState = { identity: ChatIdentity; devices: ChatDevice[]; messages: ChatMessage[] };
+export type ChatState = { identity: ChatIdentity; devices: ChatDevice[]; messages: ChatMessage[]; warning?: string };
 
 export type IntegrationKind = 'mail' | 'chat' | 'github' | 'transcribe';
 export type IntegrationConfig = {

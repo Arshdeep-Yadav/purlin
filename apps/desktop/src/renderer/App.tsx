@@ -213,6 +213,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    // Hidden windows skip polling; refresh as soon as they become visible so
+    // counts and queue rows are never left stale.
+    document.addEventListener('visibilitychange', refreshMeta);
+    return () => document.removeEventListener('visibilitychange', refreshMeta);
+  }, [refreshMeta]);
+
+  useEffect(() => {
     void window.purlin?.authStatus?.().then(setAuth).catch(() => undefined);
   }, []);
 

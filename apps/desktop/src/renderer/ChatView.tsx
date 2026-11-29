@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ChatState } from '../shared';
+import { DevNotice } from './DevNotice.js';
 
 export function ChatView() {
   const [state, setState] = useState<ChatState | null>(null);
@@ -7,7 +8,10 @@ export function ChatView() {
   const [draft, setDraft] = useState('');
   const [message, setMessage] = useState('');
 
-  const refresh = () => window.purlin.chatRefresh().then(setState).catch((error: unknown) => {
+  const refresh = () => window.purlin.chatRefresh().then((next) => {
+    setState(next);
+    setMessage(next.warning ?? '');
+  }).catch((error: unknown) => {
     setMessage(error instanceof Error ? error.message : String(error));
   });
 
@@ -38,6 +42,7 @@ export function ChatView() {
         <div>
           <h1>Chat</h1>
           <p>End-to-end encrypted over your hub. The relay stores only ciphertext.</p>
+          <DevNotice area="chat" />
         </div>
         <button className="ghost" data-purlin-id="chat-refresh" onClick={() => void refresh()}>Refresh</button>
       </div>
@@ -87,7 +92,7 @@ export function ChatView() {
           </label>
           <button data-purlin-id="chat-send" disabled={!draft.trim()} onClick={() => void send()}>Send encrypted</button>
         </div>
-        {message && <p className="field-hint" role="status" aria-live="polite">{message}</p>}
+        {message && <p className="field-hint" role="alert" aria-live="assertive">{message}</p>}
       </section>
     </div>
   );

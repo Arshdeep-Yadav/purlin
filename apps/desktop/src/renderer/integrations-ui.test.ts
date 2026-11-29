@@ -19,6 +19,7 @@ describe('integrations surface', () => {
   it('keeps secrets in Main and shows the egress promise', () => {
     const source = read('src/renderer/IntegrationsView.tsx');
     expect(source).toContain('integrationKey(kind, secret)');
+    expect(source).toContain('data-purlin-id="integration-transcribe-key-save"');
     expect(source).toContain('OS keychain');
     expect(source).toContain('egress badge');
   });

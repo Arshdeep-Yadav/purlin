@@ -11,17 +11,21 @@ export function IntegrationsView() {
   const [message, setMessage] = useState('');
 
   useEffect(() => {
-    void window.purlin.integrations().then(setViews).catch(() => undefined);
+    void window.purlin.integrations().then(setViews).catch((error: unknown) => {
+      setMessage(error instanceof Error ? error.message : String(error));
+    });
   }, []);
 
   const configOf = (kind: IntegrationKind): IntegrationConfig =>
     views.find((entry) => entry.config.kind === kind)?.config ?? { kind, enabled: false };
 
   const patch = (kind: IntegrationKind, next: Partial<IntegrationConfig>) => {
-    const current = configOf(kind);
-    setViews((all) => all.some((entry) => entry.config.kind === kind)
-      ? all.map((entry) => entry.config.kind === kind ? { ...entry, config: { ...current, ...next } } : entry)
-      : [...all, { config: { ...current, ...next }, configured: false, last4: '' }]);
+    setViews((all) => {
+      const current = all.find((entry) => entry.config.kind === kind)?.config ?? { kind, enabled: false };
+      return all.some((entry) => entry.config.kind === kind)
+        ? all.map((entry) => entry.config.kind === kind ? { ...entry, config: { ...current, ...next } } : entry)
+        : [...all, { config: { ...current, ...next }, configured: false, last4: '' }];
+    });
   };
 
   const save = async (kind: IntegrationKind) => {
@@ -100,7 +104,11 @@ export function IntegrationsView() {
         <label className="check"><input type="checkbox" checked={Boolean(configOf('transcribe').enabled)} onChange={(e) => patch('transcribe', { enabled: e.target.checked })} /> Enabled</label>
         {field('transcribe', 'baseUrl', 'Endpoint', 'http://127.0.0.1:9000/v1')}
         {field('transcribe', 'model', 'Model', 'whisper-1')}
+        <label className="field">Optional key
+          <input type="password" data-purlin-id="integration-transcribe-key" value={secrets.transcribe ?? ''} onChange={(e) => setSecrets({ ...secrets, transcribe: e.target.value })} placeholder="Stored in OS keychain" />
+        </label>
         <button data-purlin-id="integration-transcribe-save" onClick={() => void save('transcribe')}>Save transcription</button>
+        <button className="ghost" data-purlin-id="integration-transcribe-key-save" onClick={() => void saveSecret('transcribe')}>Save key</button>
       </div>
 
       {message && <p className="field-hint" role="status" aria-live="polite">{message}</p>}
