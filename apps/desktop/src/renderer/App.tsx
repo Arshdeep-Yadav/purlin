@@ -462,13 +462,15 @@ export default function App() {
     [allIssues, doneStateIds]);
   const onboardingRecords = useMemo<OnboardingRecords>(() => ({
     issues: allIssues.map((issue) => ({ id: issue.id, assigneeId: issue.assigneeId })),
+    selfId: members.find((member) => member.isLocal)?.id ?? 'local',
     decisions: Object.keys(state?.decisions ?? {}).length,
-    agents: presence.filter((agent) => !agent.stale).length,
+    // Claims are persisted records; presence rows can appear without a real agent.
+    agentConnections: Object.keys(state?.claims ?? {}).length,
     members: members.length,
     hubConfigured: sync?.configured ?? false,
-    hubJoined: members.length > 1,
-    synced: (sync?.lastHubSeq ?? 0) > 0,
-  }), [allIssues, state, presence, members.length, sync]);
+    hubPaired: sync?.configured ?? false,
+    synced: (sync?.lastSyncAt ?? 0) > 0,
+  }), [allIssues, state, members, sync]);
   const onboardingMode = sync?.configured ? 'team' : 'solo';
   const moreExpanded = moreOpen || ['timeline', 'boards', 'cycles', 'memory', 'meetings', 'profile', 'settings'].includes(view);
   const onboardingAction = (stepId: string) => {

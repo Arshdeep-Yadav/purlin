@@ -8,11 +8,12 @@ import {
 
 const empty = {
   issues: [] as Array<{ id: string; assigneeId: string | null }>,
+  selfId: 'local',
   decisions: 0,
-  agents: 0,
+  agentConnections: 0,
   members: 0,
   hubConfigured: false,
-  hubJoined: false,
+  hubPaired: false,
   synced: false,
 };
 
@@ -39,17 +40,33 @@ describe('onboarding status', () => {
       ...empty,
       issues: [{ id: 'i1', assigneeId: 'local' }],
       decisions: 1,
-      agents: 1,
+      agentConnections: 1,
     }, 'solo');
     expect(status.complete).toBe(true);
     expect(status.remaining).toBe(0);
     expect(status.nextStep).toBeNull();
   });
 
-  it('requires hub join and a completed sync for team mode', () => {
-    const joined = onboardingStatus({ ...empty, issues: [{ id: 'i1', assigneeId: 'local' }], decisions: 1, hubJoined: true }, 'team');
-    expect(joined.nextStep).toBe('sync');
-    expect(onboardingStatus({ ...empty, issues: [{ id: 'i1', assigneeId: 'local' }], decisions: 1, hubJoined: true, synced: true }, 'team').complete).toBe(true);
+  it('requires an explicit hub pairing and a completed sync for team mode', () => {
+    const records = { ...empty, issues: [{ id: 'i1', assigneeId: 'local' }], decisions: 1 };
+    expect(onboardingStatus({ ...records, hubPaired: true }, 'team').nextStep).toBe('sync');
+    expect(onboardingStatus({ ...records, hubPaired: true, synced: true }, 'team').complete).toBe(true);
+  });
+
+  it('does not accept another user as self-assignment or presence as agent connection', () => {
+    const records = {
+      ...empty,
+      issues: [{ id: 'i1', assigneeId: 'teammate' }],
+      decisions: 1,
+      members: 4,
+      agentConnections: 0,
+    };
+    const status = onboardingStatus(records, 'solo');
+    expect(status.steps.find((step) => step.id === 'assign-issue')?.done).toBe(false);
+    expect(status.steps.find((step) => step.id === 'register-agent')?.done).toBe(false);
+    expect(status.nextStep).toBe('assign-issue');
+    const joinedByMembers = onboardingStatus({ ...records, hubPaired: false, members: 3 }, 'team');
+    expect(joinedByMembers.steps.find((step) => step.id === 'join-hub')?.done).toBe(false);
   });
 });
 

@@ -2,11 +2,16 @@ export type OnboardingMode = 'solo' | 'team';
 
 export interface OnboardingRecords {
   issues: ReadonlyArray<{ id: string; assigneeId: string | null }>;
+  /** The workspace's local member id; only this counts as "you". */
+  selfId: string;
   decisions: number;
-  agents: number;
+  /** Persisted agent connections (claims), not temporary presence rows. */
+  agentConnections: number;
   members: number;
   hubConfigured: boolean;
-  hubJoined: boolean;
+  /** A stored hub token, not merely another member record. */
+  hubPaired: boolean;
+  /** A successful sync completed at least once. */
   synced: boolean;
 }
 
@@ -67,16 +72,16 @@ export const TRUST_SIGNALS = [
 export function onboardingStatus(records: OnboardingRecords, mode: OnboardingMode): OnboardingStatus {
   const steps: OnboardingStep[] = BASE_STEPS.map((step) => ({ ...step, done: false }));
   steps[0]!.done = records.issues.length > 0;
-  steps[1]!.done = records.issues.some((issue) => issue.assigneeId != null);
+  steps[1]!.done = records.issues.some((issue) => issue.assigneeId != null && issue.assigneeId === records.selfId);
   steps[2]!.done = records.decisions > 0;
 
   if (mode === 'solo') {
     steps.push({
       id: 'register-agent',
       label: 'Connect an agent',
-      copy: 'Register one agent. You approve every write it proposes.',
+      copy: 'Have an agent claim an issue. You approve every write it proposes.',
       action: 'Register agent',
-      done: records.agents > 0,
+      done: records.agentConnections > 0,
     });
   } else {
     steps.push({
@@ -84,9 +89,9 @@ export function onboardingStatus(records: OnboardingRecords, mode: OnboardingMod
       label: 'Join your hub',
       copy: 'Join your hub and sync. You’ll see the same issue on your other device.',
       action: 'Join hub',
-      done: records.hubJoined,
+      done: records.hubPaired,
     });
-    if (records.hubJoined) {
+    if (records.hubPaired) {
       steps.push({
         id: 'sync',
         label: 'Sync once',

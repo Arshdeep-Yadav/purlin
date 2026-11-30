@@ -34,8 +34,8 @@ describe('onboarding panel', () => {
 
   it('handles a completed checklist', () => {
     const status = onboardingStatus({
-      issues: [{ id: 'i1', assigneeId: 'local' }], decisions: 1, agents: 1,
-      members: 0, hubConfigured: false, hubJoined: false, synced: false,
+      issues: [{ id: 'i1', assigneeId: 'local' }], selfId: 'local', decisions: 1, agentConnections: 1,
+      members: 0, hubConfigured: false, hubPaired: false, synced: false,
     }, 'solo');
     expect(status.complete).toBe(true);
     expect(status.nextStep).toBeNull();

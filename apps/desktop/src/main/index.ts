@@ -248,6 +248,7 @@ function syncStatus(): SyncStatus {
   return {
     pending: db?.bootstrap(1)?.pending ?? 0,
     lastHubSeq: db?.lastHubSeq() ?? 0,
+    lastSyncAt: Number(db?.getSetting('hub.lastSyncAt') ?? 0),
     configured: config.enabled && config.url.length > 0 && config.token.length > 0,
     url: config.url,
     lastError: toLastError(db?.getSetting('hub.lastError') ?? null),
@@ -694,7 +695,10 @@ function registerIpc(): void {
       return new SyncEngine(db, config.url.replace(/\/$/, ''), config.token);
     },
     onFailure: (message) => db?.setSetting('hub.lastError', message),
-    onSuccess: () => db?.setSetting('hub.lastError', ''),
+    onSuccess: () => {
+      db?.setSetting('hub.lastError', '');
+      db?.setSetting('hub.lastSyncAt', String(Date.now()));
+    },
   }));
   handle('sync:devices', async (): Promise<HubDevice[]> => {
     const config = syncConfig();

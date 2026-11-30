@@ -10,7 +10,7 @@ import type { MetaApi } from './workspaceMeta.js';
 import { loadMeta } from './workspaceMeta.js';
 
 function info(pending: number): WorkspaceInfo { return { path: '/ws', name: 'ws', pending }; }
-function sync(pending: number): SyncStatus { return { pending, lastHubSeq: 5, configured: true, url: 'https://hub' }; }
+function sync(pending: number): SyncStatus { return { pending, lastHubSeq: 5, lastSyncAt: 1, configured: true, url: 'https://hub' }; }
 function claim(id: string): Claim { return { issueId: id, agentId: 'a', sessionId: 's', claimedAt: 1, heartbeatAt: 1 }; }
 function approval(id: string): Approval { return { id, issueId: 'i', actorId: 'a', patchJson: '{}', createdAt: 1 }; }
 function conflict(id: string): Conflict {

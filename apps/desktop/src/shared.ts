@@ -271,6 +271,8 @@ export type PairResult = Result<{ token: string; deviceId: string }, { code: str
 export type SyncStatus = {
   pending: number;
   lastHubSeq: number;
+  /** Timestamp of the last successful sync; 0 when none has completed. */
+  lastSyncAt: number;
   configured: boolean;
   url: string;
   /** Main always returns a string or null; optional here to keep legacy fixtures valid. */

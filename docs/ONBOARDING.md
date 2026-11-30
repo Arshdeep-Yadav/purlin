@@ -15,8 +15,13 @@ Team variant: the same issue on a paired second device after sync.
 | 1 | Capture | "Press c, type what needs doing, then press Enter. You'll see it here right away." | issue |
 | 2 | Assign | "Open the issue and set the assignee to you. My work will show it." | issue `assigneeId` |
 | 3 | Decide | "Log a decision so you can see what changed and why." | decision |
-| 4a Solo | Connect | "Register one agent. You approve every write it proposes." | presence |
-| 4b Team | Join + sync | "Join your hub and sync. You'll see the same issue on your other device." | hub member + synced op |
+| 4a Solo | Connect | "Have an agent claim an issue. You approve every write it proposes." | persisted claim |
+| 4b Team | Join + sync | "Join your hub and sync. You’ll see the same issue on your other device." | stored hub token + successful sync timestamp |
+
+Completion is strict: assignment must be to this workspace's local member; an
+agent counts only through a persisted claim, not a presence row; hub join means a
+stored pairing token, not merely another member record; sync means at least one
+successful `Sync now`.
 
 `onboardingStatus(records, mode)` derives completion from actual records; there
 is no flag that can drift from the workspace. Buttons are verb-first and copy
