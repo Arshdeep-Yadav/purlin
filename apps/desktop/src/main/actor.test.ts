@@ -142,6 +142,19 @@ describe('cmd:dispatch actor boundary', () => {
     expect(dispatchSpy).not.toHaveBeenCalled();
   });
 
+  it('replaces a renderer-supplied user actor with the main-process human actor', async () => {
+    dispatchSpy = vi.spyOn(PurlinDb.prototype, 'dispatch');
+    const command = {
+      type: 'approval.decide', commandId: 'ipc-spoofed-human',
+      actor: { type: 'user', id: 'attacker@elsewhere' }, input: { id: 'nope', decision: 'approve' },
+    };
+    await invokeDispatch(command);
+    expect(dispatchSpy).toHaveBeenCalledTimes(1);
+    const forwarded = (dispatchSpy as unknown as { mock: { calls: unknown[][] } }).mock.calls[0]![0] as { actor: Actor };
+    expect(forwarded.actor).toEqual({ type: 'user', id: 'local' });
+    expect(command.actor.id).toBe('attacker@elsewhere');
+  });
+
   it('forwards an unchanged valid command to db.dispatch', async () => {
     dispatchSpy = vi.spyOn(PurlinDb.prototype, 'dispatch');
     const command = {

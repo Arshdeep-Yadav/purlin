@@ -433,6 +433,12 @@ async function integrationAction(cloud: boolean, run: () => Promise<IntegrationR
   finally { if (cloud) emitEgress(false); }
 }
 
+/** Human identity is owned by Main, not by a renderer command payload. */
+function mainHumanActor(): Actor {
+  const local = db?.listMembers().find((member) => member.isLocal)?.id ?? 'local';
+  return { type: 'user', id: local };
+}
+
 function registerIpc(): void {
   const authHandle = ipcMain.handle.bind(ipcMain);
   const handle = createIpcHandler(ipcMain, isUnlocked);
@@ -488,10 +494,20 @@ function registerIpc(): void {
   handle('cmd:dispatch', (_event, command: Command) => {
     const actor = validateCommandActor(command?.actor);
     if (!actor.ok) return actor;
-    if (actor.value.type !== 'user' && isHumanOnlyCommand(String(command?.type))) {
+    const humanOnly = isHumanOnlyCommand(String(command?.type));
+    if (humanOnly && !isUnlocked()) {
+      return err({ code: 'HUMAN_REQUIRED', message: 'Unlock the workspace before approving a write' });
+    }
+    if (actor.value.type !== 'user' && humanOnly) {
       return err({ code: 'HUMAN_REQUIRED', message: 'Only a human can approve a write or change workspace rules' });
     }
-    return db?.dispatch(command) ?? { ok: false, error: { code: 'NO_DB', message: 'Database not ready' } };
+    // The renderer is semi-trusted: it may describe an agent or system actor,
+    // but human authority is established here from the unlocked session and
+    // this workspace's local member. Never accept a renderer-supplied user id.
+    const effective = actor.value.type === 'user' || humanOnly
+      ? { ...command, actor: mainHumanActor() }
+      : command;
+    return db?.dispatch(effective) ?? { ok: false, error: { code: 'NO_DB', message: 'Database not ready' } };
   });
   handle('search:query', (_event, query: string) => db?.search(query) ?? []);
   handle('workspace:info', () => ({
