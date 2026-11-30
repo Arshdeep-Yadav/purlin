@@ -20,6 +20,7 @@ import type {
 } from '../shared';
 import { ACTIVITY_LABELS, handoffToPrompt, heartbeatAgeLabel, visibleActivities, visiblePlan } from './agentActivity.js';
 import { failedDispatch } from './dispatchOutcome.js';
+import { clearDraft } from './draft.js';
 import { patchDiff } from './approvalDiff.js';
 import { DevNotice } from './DevNotice.js';
 import { ChatView } from './ChatView.js';
@@ -516,12 +517,15 @@ export default function App() {
       actor: { type: 'user', id: 'local' },
       input: { title, triage: newTriage },
     }).then((created) => {
-      if (!created) return;
+      if (!created) {
+        notify('Issue not saved. Your title is still in the capture box — retry or check the error above.');
+        return;
+      }
       const issue = Object.values(stateRef.current?.issues ?? {}).find((item) => !known.has(item.id));
       notify(issue ? `Issue ${issue.identifier} created` : 'Issue created');
+      setNewTitle(clearDraft(created, '', newTitle));
+      setNewTriage(clearDraft(created, false, newTriage));
     });
-    setNewTitle('');
-    setNewTriage(false);
   };
 
   const openInboxItem = (item: InboxItem) => {
@@ -1258,24 +1262,28 @@ function IssueDetail({ issue, state, run, onEgress, onError, onClose, onOpen, on
     setRelationTarget('');
   };
 
-  const addSubIssue = () => {
+  const addSubIssue = async () => {
     const body = subTitle.trim();
     if (!body) return;
-    void run({ type: 'issue.create', commandId: ulid(), actor: { type: 'user', id: 'local' }, input: { title: body, parentId: issue.id } });
-    setSubTitle('');
+    const saved = await run({ type: 'issue.create', commandId: ulid(), actor: { type: 'user', id: 'local' }, input: { title: body, parentId: issue.id } });
+    setSubTitle(clearDraft(saved, '', subTitle));
+    if (!saved) onError('Sub-issue not saved. Your draft is still here — retry or check the error above.');
   };
 
   const addComment = () => {
     const body = commentBody.trim();
     if (!body) return;
     const mentioned = parseMentions(body, members.map((member) => ({ id: member.id, name: member.displayName })), 'local');
-    setCommentBody('');
     void (async () => {
       const saved = await run({
         type: 'comment.add', commandId: ulid(), actor: { type: 'user', id: 'local' },
         input: { issueId: issue.id, body },
       });
-      if (!saved) return;
+      setCommentBody(clearDraft(saved, '', commentBody));
+      if (!saved) {
+        onError('Comment not saved. Your text is still in the editor — retry or check the error above.');
+        return;
+      }
       // A mention becomes a human-only review request in that member's Inbox,
       // never an autonomous write or a chat message.
       for (const target of mentioned) {

@@ -155,7 +155,8 @@ describe('inbox and capture wiring', () => {
     const app = fs.readFileSync(path.resolve(import.meta.dirname, 'App.tsx'), 'utf8');
     const capture = app.slice(app.indexOf('const createIssue'), app.indexOf('if (new URLSearchParams'));
     expect(capture).toContain('.then((created) => {');
-    expect(capture).toContain('if (!created) return;');
+    expect(capture).toContain('if (!created) {');
+    expect(capture).toContain('clearDraft(created,');
     expect(capture).toContain('Issue ${issue.identifier} created');
     expect(capture).toContain('notify(');
   });
