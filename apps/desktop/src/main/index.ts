@@ -542,10 +542,10 @@ function registerIpc(): void {
   });
   handle('approval:list', () => db?.pendingApprovals() ?? []);
   handle('approval:decide', (_event, id: string, decision: 'approve' | 'reject') =>
-    db?.dispatch({ type: 'approval.decide', commandId: randomUUID(), actor: { type: 'user', id: 'local' }, input: { id, decision } }) ?? null);
+    db?.dispatch({ type: 'approval.decide', commandId: randomUUID(), actor: mainHumanActor(), input: { id, decision } }) ?? null);
   handle('approval:history', () => db?.listApprovalHistory() ?? []);
   handle('approval:revert', (_event, id: string) =>
-    db?.dispatch({ type: 'approval.revert', commandId: randomUUID(), actor: { type: 'user', id: 'local' }, input: { id } }) ?? null);
+    db?.dispatch({ type: 'approval.revert', commandId: randomUUID(), actor: mainHumanActor(), input: { id } }) ?? null);
   handle('cycle:list', () => db?.listCycles() ?? []);
   handle('cycle:progress', (_event, id: string) => db?.cycleProgress(id) ?? { total: 0, done: 0, estimate: 0 });
   handle('schema:health', () => db?.schemaHealth() ?? { userVersion: 0, records: [], mismatches: [] });

@@ -53,6 +53,12 @@ reviewers: run these before claiming a change is done.
 - **UI assertions are source contracts.** Approval surface and dev notices are
   checked by source strings, not by rendered interaction. Do not quote the test
   count as browser-level confidence.
+- **Renderer authority is Main-controlled.** `cmd:dispatch` replaces any
+  renderer-supplied user actor with the workspace's local member and requires an
+  unlocked session for human-only commands. MCP agents use scoped tokens on
+  their own path and are unaffected.
+- **Unknown replicated workflow states** are not mapped to the first state; the
+  current state is preserved and a `state` conflict is recorded for resolution.
 
 ## Order of operations
 

@@ -28,7 +28,7 @@ RED/GREEN evidence lives in [`TDD-EVIDENCE.md`](TDD-EVIDENCE.md).
 | Silent-failure audit fixes | ✅ | Digest sync, `run()` rollback, settled meta fetch, DB reopen |
 | Code signing | ❌ | Needs a real certificate |
 
-**Verification:** `corepack pnpm build`, `typecheck`, `test` (521 passed / 81
+**Verification:** `corepack pnpm build`, `typecheck`, `test` (528 passed / 82
 files), `lint`, `check:release`, and markdown link check all green. The root
 Vitest config excludes the vendored `cairn/` tree, so local and CI discover the
 same tests.

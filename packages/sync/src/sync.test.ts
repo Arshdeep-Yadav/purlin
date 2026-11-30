@@ -47,4 +47,53 @@ describe('sync', () => {
     expect(dbA.pendingOps()).toHaveLength(0);
     expect(reportB.hubSeq).toBeGreaterThan(0);
   });
+
+  it('delivers a human-approved agent proposal to a second device', async () => {
+    const hubDir = fs.mkdtempSync(path.join(os.tmpdir(), 'purlin-hub-journey-'));
+    const hubStore = new HubStore(hubDir);
+    cleanups.push(() => { hubStore.close(); fs.rmSync(hubDir, { recursive: true, force: true }); });
+    const server = createHubServer(hubStore);
+    await listenHub(server, { port: 0 });
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    cleanups.push(() => server.close());
+
+    const tokenA = hubStore.pair(hubStore.issueCode(), 'a')!.token;
+    const tokenB = hubStore.pair(hubStore.issueCode(), 'b')!.token;
+    const dbA = workspace('journey-a');
+    const dbB = workspace('journey-b');
+
+    // 1. A human creates the issue locally.
+    dbA.dispatch({
+      type: 'issue.create', commandId: 'journey-1', actor: { type: 'user', id: 'local' },
+      input: { title: 'Shared plan' },
+    });
+    const issue = dbA.listIssues()[0]!;
+    const target = dbA.getMeta()!.states.find((state) => state.id !== issue.stateId)!;
+
+    // 2. An agent proposes a state change; it cannot approve its own work.
+    const approvalId = dbA.createApproval(issue.id, 'codex', { stateId: target.id });
+    const selfApprove = dbA.dispatch({
+      type: 'approval.decide', commandId: 'journey-2',
+      actor: { type: 'agent', id: 'codex', sessionId: 's1' },
+      input: { id: approvalId, decision: 'approve' },
+    });
+    expect(selfApprove.ok).toBe(false);
+    if (!selfApprove.ok) expect(selfApprove.error.code).toBe('HUMAN_REQUIRED');
+
+    // 3. A human approves it.
+    const decided = dbA.dispatch({
+      type: 'approval.decide', commandId: 'journey-3', actor: { type: 'user', id: 'local' },
+      input: { id: approvalId, decision: 'approve' },
+    });
+    expect(decided.ok).toBe(true);
+
+    // 4. The second device receives the change through the real hub relay.
+    await new SyncEngine(dbA, url, tokenA).sync();
+    await new SyncEngine(dbB, url, tokenB).sync();
+    const received = dbB.listIssues().find((item) => item.identifier === issue.identifier);
+    expect(received).toBeDefined();
+    const receivedState = dbB.getMeta()!.states.find((state) => state.id === received!.stateId)?.name;
+    expect(receivedState).toBe(target.name);
+    expect(dbB.listConflicts()).toHaveLength(0);
+  });
 });

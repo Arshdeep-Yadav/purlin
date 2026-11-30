@@ -175,6 +175,24 @@ tree, whose tests depend on a separate build and are absent from CI. A tag or
 manual dispatch packages the Windows installer and uploads it as an artifact.
 Full suite: 521 passed / 81 files.
 
+## Core journey hardening (2026-11-30)
+
+Four findings were verified and fixed. Human authority is now derived in Main
+from the unlocked session and workspace local member; a renderer-supplied user
+actor is replaced on `cmd:dispatch`, while MCP agent tokens still reach
+`db.dispatch` through their own scoped tools. A replicated approval with an
+unknown workflow state now preserves the current state and records a `state`
+conflict instead of assigning `states[0]`. Onboarding completion requires
+self-assignment, a persisted claim, a stored hub token and a successful sync
+timestamp. Drafts for issues, comments and sub-issues survive failed saves via
+the tested `clearDraft` seam. A new sync test drives the full journey — human
+creates issue, agent proposes, human approves, second device receives via the
+real hub HTTP relay. Full suite: 528 passed / 82 files.
+
+Untested: renderer interaction in a real browser (no CDP port), live credential-
+backed integrations, and code signing. The scheduler `db busy` log remains a
+known flake.
+
 ## Coverage and known gaps
 
 - Vitest was run without a coverage provider; the project has no `test:coverage`
@@ -192,7 +210,7 @@ Full suite: 521 passed / 81 files.
 ```
 corepack pnpm build
 corepack pnpm typecheck
-corepack pnpm test          # 521 passed (81 files) after CI pipeline fix
+corepack pnpm test          # 528 passed (82 files) after core-journey hardening
 corepack pnpm check:release
 node <temp>/check-links.mjs
 ```
