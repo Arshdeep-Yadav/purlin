@@ -1663,16 +1663,31 @@ export class PurlinDb {
   }
 
   /**
-   * State ids are workspace-local. Resolve by id when the state exists here,
-   * then by name (carried in replicated approval payloads), then fall back to
-   * this workspace's default state.
+   * State ids are workspace-local. Resolve by id, then by the state name
+   * carried in replicated approval payloads. An unknown state is NOT mapped to
+   * the first state: the caller records a conflict and preserves current data.
    */
-  private localStateId(value: unknown): unknown {
+  private localStateId(value: unknown): string | null {
     const key = typeof value === 'string' ? value : '';
-    if (!key) return this.getMeta()?.states[0]?.id ?? '';
+    if (!key) return null;
     if (this.db.prepare('SELECT 1 FROM states WHERE id = ?').get(key)) return key;
     const byName = this.db.prepare('SELECT id FROM states WHERE name = ? ORDER BY position LIMIT 1').get(key) as { id: string } | undefined;
-    return byName?.id ?? this.getMeta()?.states[0]?.id ?? '';
+    return byName?.id ?? null;
+  }
+
+  /** Surface an unresolved workflow-state mapping as a reviewable conflict. */
+  private recordStateConflict(issueId: string, remoteState: string, hlc: string): void {
+    const row = this.db.prepare('SELECT hlc,state_id FROM issues WHERE id = ?').get(issueId) as { hlc: string | null; state_id: string } | undefined;
+    const name = typeof remoteState === 'string'
+      ? (this.db.prepare('SELECT name FROM states WHERE id = ?').get(remoteState) as { name: string } | undefined)?.name ?? remoteState
+      : remoteState;
+    this.db.prepare(`INSERT INTO conflicts(id,entity_type,entity_id,field,local_value,remote_value,local_hlc,remote_hlc,device_id,created_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`).run(
+      ulid(), 'issue', issueId, 'state',
+      row?.state_id ? JSON.stringify({ stateId: row.state_id }) : null,
+      JSON.stringify({ stateName: name }),
+      row?.hlc ?? '', hlc, parseHlc(hlc).deviceId, Date.now(),
+    );
   }
 
   private applyApprovalPatch(issueId: string, patch: Record<string, unknown>, hlc: string, resolveState = false): void {
@@ -1680,9 +1695,19 @@ export class PurlinDb {
     const values: unknown[] = [];
     for (const [key, column] of Object.entries(APPROVAL_PATCH_COLUMNS)) {
       if (patch[key] === undefined) continue;
+      let value: unknown = patch[key];
+      if (key === 'labels') value = JSON.stringify(patch[key]);
+      if (key === 'stateId' && resolveState) {
+        const requested = patch.stateName ?? patch[key];
+        const resolved = this.localStateId(requested);
+        if (!resolved) {
+          this.recordStateConflict(issueId, String(requested ?? ''), hlc);
+          continue; // preserve the existing state until the mismatch is resolved
+        }
+        value = resolved;
+      }
       fields.push(`${column} = ?`);
-      values.push(key === 'labels' ? JSON.stringify(patch[key])
-        : key === 'stateId' && resolveState ? this.localStateId(patch.stateName ?? patch[key]) : patch[key]);
+      values.push(value);
     }
     if (!fields.length) return;
     this.db.prepare(`UPDATE issues SET ${fields.join(', ')}, version = version + 1, updated_at = ?, hlc = ? WHERE id = ?`)
@@ -1690,9 +1715,22 @@ export class PurlinDb {
   }
 
   private restoreIssueFields(issueId: string, before: Record<string, unknown>, hlc: string, resolveState = false): void {
-    const fields = REVERT_FIELDS.map((column) => `${column} = ?`);
-    const values = REVERT_FIELDS.map((column) => column === 'state_id' && resolveState
-      ? this.localStateId(before.stateName ?? before[column]) : before[column] ?? null);
+    const fields: string[] = [];
+    const values: unknown[] = [];
+    for (const column of REVERT_FIELDS) {
+      let value: unknown = before[column] ?? null;
+      if (column === 'state_id' && resolveState) {
+        const requested = before.stateName ?? before[column];
+        const resolved = this.localStateId(requested);
+        if (!resolved) {
+          this.recordStateConflict(issueId, String(requested ?? ''), hlc);
+          continue; // keep the current state rather than guessing
+        }
+        value = resolved;
+      }
+      fields.push(`${column} = ?`);
+      values.push(value);
+    }
     this.db.prepare(`UPDATE issues SET ${fields.join(', ')}, version = version + 1, updated_at = ?, hlc = ? WHERE id = ?`)
       .run(...values, Date.now(), hlc, issueId);
   }

@@ -187,6 +187,39 @@ describe('human-only commands', () => {
   });
 });
 
+describe('replicated approval state mapping', () => {
+  it('preserves the current state and records a conflict for an unknown workflow state', () => {
+    const source = workspace();
+    source.dispatch({ type: 'issue.create', commandId: 'state-map-1', actor: { type: 'user', id: 'local' }, input: { title: 'State mapping' } });
+    const issue = source.listIssues()[0]!;
+    const target = source.getMeta()!.states.find((state) => state.id !== issue.stateId)!;
+    const approvalId = source.createApproval(issue.id, 'codex', { stateId: target.id });
+    const decided = source.dispatch({
+      type: 'approval.decide', commandId: 'state-map-2', actor: { type: 'user', id: 'local' },
+      input: { id: approvalId, decision: 'approve' },
+    });
+    expect(decided.ok).toBe(true);
+    const ops = source.pendingOps();
+    const createOp = ops.find((op) => op.kind === 'issue.create')!;
+    const approvalOp = ops.find((op) => op.kind === 'approval.decide')!;
+    const requestedName = (JSON.parse(approvalOp.payload_json) as { patch: { stateName: string } }).patch.stateName;
+    expect(requestedName).toBeTruthy();
+
+    const replica = workspace();
+    replica.applyRemoteOp({ ...createOp, hub_seq: 0 });
+    const before = replica.getMeta()!.states[1]!.id;
+    const raw = new DatabaseSync(replica.file);
+    raw.prepare('UPDATE issues SET state_id = ? WHERE id = ?').run(before, replica.listIssues()[0]!.id);
+    raw.prepare('UPDATE states SET name = ? WHERE name = ?').run('Renamed workflow state', requestedName);
+    raw.close();
+
+    const result = replica.applyRemoteOp({ ...approvalOp, op_id: 'state-map-unknown', hub_seq: 1 });
+    expect(result.applied).toBe(true);
+    expect(replica.listIssues()[0]!.stateId).toBe(before);
+    expect(replica.listConflicts().some((conflict) => conflict.field === 'state')).toBe(true);
+  });
+});
+
 describe('hub roster', () => {
   it('imports a hub device as a non-local member once', () => {
     const db = workspace();
